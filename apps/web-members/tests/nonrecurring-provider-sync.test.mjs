@@ -158,3 +158,35 @@ test('dedicated route fails closed and accepts only authenticated exact scope', 
   env.AC_NONRECURRING_SYNC_MODE = 'off'
   assert.equal((await route.POST(req({ accountUid: 'Account1' }, { authorization: 'Bearer fixture-secret' }))).status, 503)
 })
+
+test('account transactions follow Outseta page indexes with bounded expanded pages', async () => {
+  const rows = Array.from({ length: 61 }, (_, i) => ({ Uid: 'Trans' + String(i).padStart(4, '0'), Account: { Uid: 'Account1' } }))
+  const indexes = []
+  const result = await reads.readAccountTransactions(async path => {
+    const params = new URL(path, 'https://fixture.test').searchParams
+    assert.equal(params.get('limit'), '25')
+    const index = Number(params.get('offset')); indexes.push(index)
+    return { metadata: { total: rows.length, limit: 25, offset: index }, items: rows.slice(index * 25, (index + 1) * 25) }
+  }, 'Account1')
+  assert.deepEqual(indexes, [0, 1, 2]); assert.deepEqual(plain(result), rows)
+})
+
+for (const fault of ['repeated page', 'changed total', 'truncated page', 'different account', 'over limit']) {
+  test('transaction pagination rejects ' + fault, async () => {
+    const rows = Array.from({ length: 51 }, (_, i) => ({ Uid: 'Trans' + String(i).padStart(4, '0'), Account: { Uid: 'Account1' } }))
+    let calls = 0
+    await assert.rejects(reads.readAccountTransactions(async path => {
+      const index = Number(new URL(path, 'https://fixture.test').searchParams.get('offset')); calls++
+      let items = rows.slice(index * 25, (index + 1) * 25), total = rows.length
+      if (fault === 'over limit') total = 1001
+      if (index === 1) {
+        if (fault === 'repeated page') items = rows.slice(0, 25)
+        if (fault === 'changed total') total++
+        if (fault === 'truncated page') items = items.slice(0, 24)
+        if (fault === 'different account') items = [{ ...items[0], Account: { Uid: 'Other001' } }, ...items.slice(1)]
+      }
+      return { metadata: { total, limit: 25, offset: index }, items }
+    }, 'Account1'))
+    assert.equal(calls, fault === 'over limit' ? 1 : 2)
+  })
+}
