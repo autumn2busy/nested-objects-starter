@@ -11,9 +11,11 @@ type Row = Record<string, any>
 export type NonrecurringResult = { state: 'verified' | 'blocked' | 'skipped' | 'uncertain'; code: string;
   customer: string; orders: Array<{ state: string; code: string; providerWrite: boolean }>; providerWrite: boolean }
 
-function configuration() {
-  const mode = process.env.AC_NONRECURRING_SYNC_MODE
-  if (mode !== 'verify' && mode !== 'apply') throw Error('nonrecurring_sync_disabled')
+type Purpose = 'legacy' | 'pass'
+
+function configuration(purpose: Purpose) {
+  const mode = purpose === 'pass' ? process.env.AC_PASS_PAYMENT_SYNC_MODE : process.env.AC_NONRECURRING_SYNC_MODE
+  if (mode !== 'verify' && mode !== 'apply') throw Error(purpose === 'pass' ? 'pass_payment_sync_disabled' : 'nonrecurring_sync_disabled')
   const connectionId = requireNumericId(process.env.AC_CONNECTION_ID)
   const acUrl = new URL(process.env.AC_API_URL || '')
   // This integration is scoped to this tenant; do not transmit credentials to caller URLs.
@@ -23,7 +25,7 @@ function configuration() {
   const outsetaSecret = process.env.OUTSETA_API_SECRET
   if (!acKey || !outsetaKey || !outsetaSecret || !DIRECTORY_PASS_PLAN_UID) throw Error('missing_nonrecurring_configuration')
   return { apply: mode === 'apply', connectionId, acKey, outsetaKey, outsetaSecret,
-    stripeKey: process.env.STRIPE_SECRET_KEY, stripeAccountId: process.env.AC_PASS_STRIPE_ACCOUNT_ID }
+    stripeKey: purpose === 'pass' ? process.env.STRIPE_SECRET_KEY?.trim() : process.env.STRIPE_SECRET_KEY, stripeAccountId: process.env.AC_PASS_STRIPE_ACCOUNT_ID }
 }
 
 function transport(base: string, headers: Record<string, string>, fetcher: typeof fetch): AcRequest {
@@ -41,15 +43,36 @@ function transport(base: string, headers: Record<string, string>, fetcher: typeo
  * Each call rereads identity, offboarding holds, billing and native automation state.
  * Verification mode never writes, including profile links and retry receipts.
  */
-export async function reconcileNonrecurringAccount(accountUid: string, invoiceUid?: string,
-  options: { fetcher?: typeof fetch; now?: () => string } = {}): Promise<NonrecurringResult> {
+type ReconcileOptions = { fetcher?: typeof fetch; now?: () => string }
+
+export function reconcileNonrecurringAccount(accountUid: string, invoiceUid?: string, options: ReconcileOptions = {}) {
+  return reconcileAccount(accountUid, invoiceUid, options, 'legacy')
+}
+
+/** Payment-only purpose: existing identities and historical orders only.
+ * This mode is never read by the membership webhook and never creates contacts,
+ * customers, profile links, recurring payments, consent, tags or lifecycle events.
+ */
+export function reconcileDirectoryPassAccount(accountUid: string, invoiceUid?: string, options: ReconcileOptions = {}) {
+  return reconcileAccount(accountUid, invoiceUid, options, 'pass')
+}
+
+async function reconcileAccount(accountUid: string, invoiceUid: string | undefined,
+  options: ReconcileOptions, purpose: Purpose): Promise<NonrecurringResult> {
   const result: NonrecurringResult = { state: 'blocked', code: 'verification_incomplete', customer: 'unverified', orders: [], providerWrite: false }
   try {
     requireUid(accountUid); if (invoiceUid) requireUid(invoiceUid)
-    const config = configuration(), fetcher = options.fetcher || fetch, now = options.now || (() => new Date().toISOString())
+    const config = configuration(purpose), fetcher = options.fetcher || fetch, now = options.now || (() => new Date().toISOString())
     const db = createServiceRoleClient()
     const outseta: JsonRead = transport('https://nested-objects.outseta.com/api/v1/', { Authorization: `Outseta ${config.outsetaKey}:${config.outsetaSecret}` }, fetcher)
-    const ac = transport('https://awilliams.api-us1.com/api/3/', { 'Api-Token': config.acKey }, fetcher)
+    const acTransport = transport('https://awilliams.api-us1.com/api/3/', { 'Api-Token': config.acKey }, fetcher)
+    const ac: AcRequest = (path, method = 'GET', body) => {
+      if (purpose === 'pass' && method !== 'GET' &&
+          !(method === 'POST' && path === 'ecomOrders') && !(method === 'PUT' && /^ecomOrders\/[1-9]\d*$/.test(path))) {
+        throw Error('forbidden_pass_identity_write')
+      }
+      return acTransport(path, method, body)
+    }
     const client = createNonrecurringAcClient(ac, config.connectionId)
     const profileRead = await db.from('profiles').select('id,user_email,outseta_person_uid,outseta_account_id,ac_contact_id,ac_customer_id,subscription_status')
       .eq('outseta_account_id', accountUid).limit(2)
@@ -67,13 +90,27 @@ export async function reconcileNonrecurringAccount(accountUid: string, invoiceUi
     if (holds.error || !Array.isArray(holds.data)) throw Error('offboarding_hold_read_unavailable')
     verifyAccountPerson(account, person, member)
     const planUid = account.CurrentSubscription?.Plan?.Uid
+    // Reject another product before even reading AC identities. An explicit
+    // historical Pass invoice may reconcile an already-owned order after a plan change.
+    if (purpose === 'pass') {
+      if (invoiceUid) {
+        const scopedInvoice = await outseta(`billing/invoices/${invoiceUid}?donotlog=1`)
+        if (scopedInvoice.Uid !== invoiceUid || scopedInvoice.Subscription?.Account?.Uid !== accountUid) throw Error('invoice_identity_conflict')
+        if (scopedInvoice.Subscription?.Plan?.Uid !== DIRECTORY_PASS_PLAN_UID || scopedInvoice.Subscription?.BillingRenewalTerm !== 4) {
+          return { ...result, state: 'skipped', code: 'outside_pass_payment_scope' }
+        }
+      } else if (planUid !== DIRECTORY_PASS_PLAN_UID) {
+        return { ...result, state: 'skipped', code: 'outside_pass_payment_scope' }
+      }
+      if (!member.acContactId || !member.acCustomerId) throw Error('pass_existing_identity_required')
+    }
     if (planUid !== PLAN_UIDS.FREE && planUid !== DIRECTORY_PASS_PLAN_UID && !invoiceUid) return { ...result, state: 'skipped', code: 'outside_nonrecurring_scope' }
-    if (account.IsLivemode !== true || account.IsDemo !== false || /(?:^|[+._-])qa(?:[+._@-]|$)|@example\.(?:com|invalid)$/i.test(member.email)) {
+    if ((purpose === 'pass' && accountUid === 'Rm8ZJBE9') || account.IsLivemode !== true || account.IsDemo !== false || /(?:^|[+._-])qa(?:[+._@-]|$)|@example\.(?:com|invalid)$/i.test(member.email)) {
       return { ...result, state: 'skipped', code: 'qa_demo_or_test_account' }
     }
     const eligible = mayCreateNonrecurringCustomer(account, planUid, holds.data.length > 0, now()) &&
       !['canceled', 'cancelled', 'removed', 'archived', 'paused', 'past_due'].includes(profile.subscription_status || '') &&
-      [PLAN_UIDS.FREE, DIRECTORY_PASS_PLAN_UID].includes(planUid)
+      (purpose === 'pass' ? planUid === DIRECTORY_PASS_PLAN_UID : [PLAN_UIDS.FREE, DIRECTORY_PASS_PLAN_UID].includes(planUid))
     // Existing identities can be read for a refund; never create/reactivate on cancellation.
     member.acContactId = await client.findContact(member)
     member.acCustomerId = await client.findCustomer(member)
@@ -83,6 +120,7 @@ export async function reconcileNonrecurringAccount(accountUid: string, invoiceUi
       if (inserted.error || !inserted.data) throw Error('prior_identity_intent_no_blind_retry')
     }
     if (!member.acContactId || !member.acCustomerId) {
+      if (purpose === 'pass') throw Error('pass_existing_identity_required')
       if (!eligible) throw Error('inactive_or_held_member_not_created')
       if (!config.apply) return { ...result, code: 'identity_creation_required_verify_only' }
       if (!member.acContactId) {
@@ -103,7 +141,7 @@ export async function reconcileNonrecurringAccount(accountUid: string, invoiceUi
       }
     }
     result.customer = 'identity_readback_verified'
-    if (config.apply && eligible && (profile.ac_contact_id !== member.acContactId || profile.ac_customer_id !== member.acCustomerId)) {
+    if (purpose === 'legacy' && config.apply && eligible && (profile.ac_contact_id !== member.acContactId || profile.ac_customer_id !== member.acCustomerId)) {
       // Compare-and-set both original links; unrelated profile edits are preserved.
       let update = db.from('profiles').update({ ac_contact_id: member.acContactId, ac_customer_id: member.acCustomerId })
         .eq('id', profile.id).eq('outseta_person_uid', member.personUid).eq('outseta_account_id', accountUid)
@@ -112,6 +150,7 @@ export async function reconcileNonrecurringAccount(accountUid: string, invoiceUi
       const saved = await update.select('ac_contact_id,ac_customer_id').single()
       if (saved.error || saved.data?.ac_contact_id !== member.acContactId || saved.data?.ac_customer_id !== member.acCustomerId) throw Error('profile_link_readback_conflict')
     }
+    if (purpose === 'pass') await client.noEmailPreflight(member.acContactId)
     if (planUid === PLAN_UIDS.FREE && !invoiceUid) return { ...result, state: 'verified', code: 'free_customer_only_nonrecurring' }
     const transactions = await readAccountTransactions(outseta, accountUid)
     const invoiceIds = invoiceUid ? [invoiceUid] : [...new Set(transactions.filter(t => [2, 4].includes(t.BillingTransactionType)).map(t => requireUid(t.Invoice?.Uid)))]
