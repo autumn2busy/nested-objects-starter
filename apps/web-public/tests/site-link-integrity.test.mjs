@@ -26,6 +26,14 @@ function load(relative, imports) {
   return exports
 }
 
+test('the short member pricing URL points directly to the existing plans page', () => {
+  assert.deepEqual(memberRules.filter(rule => rule.source === '/pricing'), [
+    { source: '/pricing', destination: '/membership-pricing', permanent: true },
+  ])
+  assert.ok(existsSync(new URL('../../web-members/app/membership-pricing/page.tsx', import.meta.url)))
+  assert.equal(memberRules.some(rule => rule.source === '/membership-pricing'), false)
+})
+
 test('public static redirects have no cycles, including Contact and legacy About aliases', () => {
   for (const initial of publicRules.filter(rule => !rule.source.includes(':'))) {
     let url = new URL(initial.source, 'https://www.nestedobjects.com')

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import vm from 'node:vm'
+import { z } from 'zod/v4'
 
 const require = createRequire(import.meta.url)
 const ts = require('typescript')
@@ -203,6 +204,31 @@ test('signed persistence is verified and retry does not overwrite the original r
   assert.equal(h.calls.journeys.length, 2)
   assert.deepEqual(h.calls.journeys[0], { kind: 'consent_recorded', occurredAt: started,
     outsetaPersonUid: 'SyntheticPerson', subscriptionUid: 'SyntheticCycle' })
+})
+test('a signed signup reaches the runtime only for the same account and cycle, with confirmation still required', async () => {
+  const h = callbackHarness()
+  assert.equal((await h.post()).status, 200)
+  const [saved] = h.stored.values()
+  const runtime = load('../../agent-runtime/src/sensors/free-journey-consent-receipt.ts', {
+    'node:crypto': { createHash }, zod: { z },
+  })
+  const row = runtime.freeJourneyConsentSourceRowSchema.parse({
+    ...saved, id: '31800000-0000-4000-8000-000000000001',
+  })
+  const request = {
+    clientEventId: row.client_event_id, memberUid: row.member_uid, eventName: row.event_name,
+    occurredAt: row.occurred_at, eventData: row.event_data,
+  }
+  const scope = {
+    outsetaPersonUid: 'SyntheticPerson', outsetaAccountUid: 'SyntheticAccount', subscriptionUid: 'SyntheticCycle',
+    memberSince: created, cycleStartedAt: started, observedAt: new Date(now).toISOString(), now: new Date(now).toISOString(),
+  }
+  assert.equal(runtime.isCurrentCycleConsentReceipt(request, scope), true)
+  for (const key of ['outsetaPersonUid', 'outsetaAccountUid', 'subscriptionUid']) {
+    assert.equal(runtime.isCurrentCycleConsentReceipt(request, { ...scope, [key]: 'Other' }), false)
+  }
+  assert.equal(h.calls.journeys.length, 1)
+  assert.equal(h.calls.journeys[0].kind, 'consent_recorded')
 })
 test('missing or bad signing configuration cannot access storage', async () => {
   for (const options of [{ environment: { OUTSETA_WEBHOOK_SECRET: '' } }, {}]) {

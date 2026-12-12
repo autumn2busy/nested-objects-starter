@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript'
+import { z } from 'zod/v4'
 
 function load(relative) {
   const source = readFileSync(new URL(relative, import.meta.url), 'utf8')
@@ -14,6 +15,10 @@ function load(relative) {
     exports: {},
     require: name => {
       if (name === 'node:crypto') return { createHash }
+      if (name === 'zod') return { z }
+      if (name === '../sensors/free-journey-consent-receipt.js') {
+        return load('../../agent-runtime/src/sensors/free-journey-consent-receipt.ts')
+      }
       throw new Error('Unexpected dependency: ' + name)
     },
     URL,
