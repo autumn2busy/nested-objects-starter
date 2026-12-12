@@ -30,8 +30,10 @@ export async function readAccountTransactions(read: JsonRead, accountUid: string
   requireUid(accountUid)
   const rows: Row[] = [], seen = new Set<string>()
   let expected: number | undefined
-  for (let offset = 0; offset < 1000; offset += 100) {
-    const page = await read(`billing/transactions/${accountUid}?limit=100&offset=${offset}&donotlog=1`)
+  // Outseta offset is a zero-based page number, not a record offset.
+  // Request 25 also respects the provider cap when child data is expanded.
+  for (let pageIndex = 0; pageIndex < 40; pageIndex++) {
+    const page = await read(`billing/transactions/${accountUid}?limit=25&offset=${pageIndex}&donotlog=1`)
     const total = page.metadata?.total
     if (!Array.isArray(page.items) || !Number.isSafeInteger(total) || total < 0 || total > 1000 ||
         (expected !== undefined && expected !== total)) throw Error('incomplete_transactions')
@@ -41,7 +43,7 @@ export async function readAccountTransactions(read: JsonRead, accountUid: string
       seen.add(row.Uid); rows.push(row)
     }
     if (rows.length === total) return rows
-    if (page.items.length !== 100 || rows.length > total) throw Error('incomplete_transactions')
+    if (page.items.length !== 25 || rows.length > total) throw Error('incomplete_transactions')
   }
   throw Error('transactions_exceed_limit')
 }
