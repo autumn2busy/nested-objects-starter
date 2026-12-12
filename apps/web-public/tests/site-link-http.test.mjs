@@ -11,6 +11,7 @@ for (const [base, path, status, destination] of [
   [publicBase, '/contact', 308, 'https://members.nestedobjects.com/contact-us'],
   [publicBase, '/about', 307, 'https://members.nestedobjects.com/about-us'],
   [memberBase, '/training', 308, new URL('/challenges', memberBase || 'https://fixture.invalid').href],
+  [memberBase, '/pricing', 308, new URL('/membership-pricing', memberBase || 'https://fixture.invalid').href],
 ]) {
   httpTest(`${path} responds once with the intended destination and preserves query context`, async () => {
     const result = await fetch(new URL(path + suffix, base), { redirect: 'manual' })

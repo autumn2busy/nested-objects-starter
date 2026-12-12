@@ -1,10 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
+import { useAuth } from '@/components/auth-provider'
+import { PLAN_UIDS } from '@/lib/plan-config'
 import { InspectorStartGuide } from './inspector-start-guide'
 
 export function OnboardingWidget() {
   const [isVisible, setIsVisible] = useState(true)
+  const { isLoading, isAuthenticated, planUid } = useAuth()
 
   // Hiding guidance is not completing onboarding. No profile write or marketing
   // tag belongs here; the member can reopen the guide during this visit.
@@ -22,6 +26,15 @@ export function OnboardingWidget() {
         </button>
       </div>
       {isVisible && <InspectorStartGuide />}
+      {isVisible && !isLoading && isAuthenticated && planUid === PLAN_UIDS.FREE && (
+        <Link
+          href="/welcome#lifecycle-email-heading"
+          prefetch={false}
+          className="mt-2 inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-teal-800 underline underline-offset-4 hover:text-teal-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-copper"
+        >
+          Review optional email tips and membership offers
+        </Link>
+      )}
     </section>
   )
 }
