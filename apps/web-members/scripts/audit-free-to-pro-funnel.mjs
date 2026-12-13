@@ -99,8 +99,8 @@ function addScenarioCheck(name, run) {
   }
 }
 
-function loadLifecycleModule() {
-  const source = read('lib/free-to-pro-lifecycle.ts')
+function loadFixtureModule(relativePath, imports = {}) {
+  const source = read(relativePath)
   const transpiled = ts.transpileModule(source, {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
@@ -110,11 +110,14 @@ function loadLifecycleModule() {
 
   const lifecycleModule = { exports: {} }
   const execute = vm.runInNewContext(
-    `(function(exports, module) { ${transpiled}\n})`,
-    {},
-    { filename: 'free-to-pro-lifecycle.ts' },
+    `(function(exports, module, require) { ${transpiled}\n})`,
+    { process: { env: { NEXT_PUBLIC_OUTSETA_DIRECTORY_PASS_PLAN_UID: 'SyntheticPass' } } },
+    { filename: relativePath },
   )
-  execute(lifecycleModule.exports, lifecycleModule)
+  execute(lifecycleModule.exports, lifecycleModule, name => {
+    if (!Object.hasOwn(imports, name)) throw new Error('Unexpected audit dependency: ' + name)
+    return imports[name]
+  })
   return lifecycleModule.exports
 }
 
@@ -124,7 +127,9 @@ function assertEqual(actual, expected, label) {
   }
 }
 
-const lifecycle = loadLifecycleModule()
+const plans = loadFixtureModule('lib/plan-config.ts')
+const billing = loadFixtureModule('lib/outseta-plan-billing.ts', { '@/lib/plan-config': plans })
+const lifecycle = loadFixtureModule('lib/free-to-pro-lifecycle.ts', { '@/lib/outseta-plan-billing': billing })
 
 addCheck('Shared event helpers include the Free-to-Pro event map', 'lib/ac-events.ts', [
   'trackPricingView',
@@ -155,12 +160,23 @@ addCheck('Pricing page tracks pricing intent and Outseta handoff', 'app/membersh
   'trackPricingView',
   'trackPricingCtaClick',
   'trackJoinFreeClick',
-  'trackStartTrial',
+  "if (!isAuthenticated && targetPlan === 'Free')",
+  'if (isAuthenticated && targetPlan !== currentPlanName)',
   'trackUpgradeStarted',
   'trackOutsetaModalOpen',
   "mode: 'profile_plan_change'",
   "mode: 'register'",
 ])
+
+addBehaviorCheck('New checkout offers reflect the no-trial Pro price and one-time Pass', 'tests/pricing-accuracy.test.mjs', [
+  'new Pro signup shows the monthly price and paid terms without a zero-due or trial promotion',
+  'retired Elite and an unconfigured Directory Pass cannot open checkout or emit signup intent',
+  'Directory Pass uses a one-time checkout and explicitly excludes automatic renewal',
+])
+
+addScenarioCheck('New paid checkout must not report a trial start', () => {
+  assertEqual(/\btrackStartTrial\s*\(/.test(read('app/membership-pricing/PricingInteractions.tsx')), false, 'trial emission')
+})
 
 addCheck('Directory client tracks paywall and upgrade behavior', 'app/hiring-firms/DirectoryActions.tsx', [
   'trackDirectoryViewed',
@@ -175,10 +191,16 @@ addCheck('Directory server enforces restricted preview payload', 'app/hiring-fir
   'FREE_VISIBLE_COUNT',
   'FREE_TEASER_COUNT',
   'sanitizeFreePreviewFirms',
-  "const isRestricted = isGuest || isFree",
+  'const hasFullDirectoryAccess = Boolean(planUid && PAID_PLANS.includes(planUid))',
+  'const isRestricted = !hasFullDirectoryAccess',
   "const stateFilter = isRestricted ? 'ALL'",
   "const search = isRestricted ? ''",
-  'const directoryFirms = isGuest ? [] : isFree ? sanitizeFreePreviewFirms(firms) : firms',
+  'const directoryFirms = isGuest ? [] : isRestricted ? sanitizeFreePreviewFirms(firms) : firms',
+])
+
+addBehaviorCheck('The directory keeps unrecognized plans on the restricted preview', 'tests/directory-pass-entitlement.test.mjs', [
+  'actual directory server grants only known paid plans and projects unknown plans to the sanitized preview',
+  'configured Directory Pass JWTs require fresh provider truth on every verification and otherwise become Free',
 ])
 
 addCheck('Firm profile view and paywall tracking uses Pro+ firm_intel', 'app/firms/[slug]/FirmViewTracker.tsx', [
@@ -193,11 +215,17 @@ addCheck('Firm detail content gate requires firm_intel', 'app/firms/[slug]/FirmG
   'Upgrade to Pro for full firm intel',
 ])
 
-addCheck('Firm Apply/Contact CTAs require firm_intel', 'app/firms/[slug]/AuthCTA.tsx', [
-  "hasAccess('firm_intel')",
+addCheck('Firm Apply/Contact CTAs use authenticated directory eligibility', 'app/firms/[slug]/AuthCTA.tsx', [
+  'isAuthenticated && planUid && PAID_PLANS.includes(planUid)',
   'trackPaywallHit',
   "trackUpgradeClicked('firm_detail_contact_cta'",
   "window.location.href = '/membership-pricing'",
+])
+
+addBehaviorCheck('Directory actions retain access and login checks', 'tests/firm-grandfathered-access.test.mjs', [
+  'signed-out users cannot use a leftover Elite plan value for access',
+  'loading does not flash firm intelligence or an actionable application link',
+  'Free member application attempts still navigate to pricing',
 ])
 
 addBehaviorCheck('Outseta webhook preserves paid transition routing and withholds unknown billing state', 'tests/outseta-billing-stage.test.mjs', [
@@ -215,7 +243,7 @@ addBehaviorCheck('Outseta webhook preserves paid transition routing and withhold
     'lifecycleDecision.purchasePayload',
     'no_subscription_event_needed',
     'preserveStoredMembershipContext(profileData, existing)',
-    'subscription_end_date: subscription?.RenewalDate || subscription?.EndDate || null',
+    'subscription_end_date: outsetaSubscriptionEndDate(subscription)',
     'mapAccountStageToStatus(account.AccountStage, account.AccountStageLabel)',
   ],
 }])
@@ -250,6 +278,21 @@ addCheck('Lifecycle helper exposes deterministic paid transition decision API', 
   'paid_plan_unchanged',
   'new_plan_is_free',
 ])
+
+addBehaviorCheck('Pass expiration and payment evidence are separate', 'tests/directory-pass-lifecycle.test.mjs', [
+  'Pass projection uses actual expiration or earlier termination, never renewal or an invented date',
+  'Pass membership transitions emit neither purchase nor recurring subscription events without payment evidence',
+])
+
+addScenarioCheck('A configured Pass cannot be counted as recurring Pro revenue', () => {
+  const result = lifecycle.buildPaidLifecycleDecision({
+    operation: 'update',
+    previous: { subscription_tier: 'free', plan_uid: plans.PLAN_UIDS.FREE },
+    current: { subscription_tier: 'pro', plan_uid: 'SyntheticPass' },
+  })
+  assertEqual(result.shouldTrack, false, 'shouldTrack')
+  assertEqual(result.reason, 'one_time_payment_evidence_required', 'reason')
+})
 
 addScenarioCheck('Lifecycle scenario: Free member upgrades to Pro', () => {
   const result = lifecycle.buildPaidLifecycleDecision({
