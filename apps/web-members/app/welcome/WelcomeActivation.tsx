@@ -13,7 +13,7 @@ type WelcomeActivationProps = {
 }
 
 type OutsetaUser = Record<string, any> | null
-type EmailConsentStatus = 'checking' | 'unavailable' | 'idle' | 'submitting' | 'recorded' | 'error'
+type EmailConsentStatus = 'checking' | 'unavailable' | 'idle' | 'submitting' | 'recorded' | 'uncertain'
 type ConfirmationCheck = { scope: string | null; pending: boolean; message: string; reviewRequired: boolean }
 
 const LIFECYCLE_EMAIL_CONFIRMATION_FORM_URL = 'https://awilliams.activehosted.com/f/90'
@@ -77,7 +77,7 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
   const [emailConsentResult, setEmailConsentResult] = useState<{ scope: string | null; status: EmailConsentStatus }>({ scope: null, status: 'checking' })
   const [consentCheckAttempt, setConsentCheckAttempt] = useState(0)
   const [confirmationCheck, setConfirmationCheck] = useState<ConfirmationCheck>({ scope: null, pending: false, message: '', reviewRequired: false })
-  const consentRequestScope = useRef<{ active: boolean } | null>(null)
+  const consentRequestScope = useRef<{ active: boolean; submitted: boolean } | null>(null)
   const emailConsentStatus = emailConsentResult.scope === consentScope ? emailConsentResult.status : 'checking'
   const currentConfirmationCheck = confirmationCheck.scope === consentScope ? confirmationCheck : null
   const firedSignUpEvent = useRef(false)
@@ -92,7 +92,7 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
   }, [consentScope])
 
   useEffect(() => {
-    const requestScope = { active: true }
+    const requestScope = { active: true, submitted: false }
     consentRequestScope.current = requestScope
     setEmailConsentRequested(false)
     setEmailConsentResult({ scope: consentScope, status: 'checking' })
@@ -230,10 +230,11 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
 
   const recordEmailConsentRequest = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!consentScope || !emailConsentRequested || !['idle', 'error'].includes(emailConsentStatus)) return
+    if (!consentScope || !emailConsentRequested || emailConsentStatus !== 'idle') return
 
     const requestScope = consentRequestScope.current
-    if (!requestScope?.active) return
+    if (!requestScope?.active || requestScope.submitted) return
+    requestScope.submitted = true
     setEmailConsentResult({ scope: consentScope, status: 'submitting' })
     try {
       const response = await fetch('/api/conversion-events', {
@@ -251,9 +252,9 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
       if (!requestScope.active) return
       setEmailConsentRequested(false)
       setEmailConsentResult({ scope: consentScope, status: 'recorded' })
-    } catch (error) {
-      console.warn('[Welcome] Unable to record email preference:', error)
-      if (requestScope.active) setEmailConsentResult({ scope: consentScope, status: 'error' })
+    } catch {
+      // The response can be lost after the request was saved. Re-read before offering another submit.
+      if (requestScope.active) setEmailConsentResult({ scope: consentScope, status: 'uncertain' })
     }
   }
 
@@ -276,7 +277,10 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
         } else if (response.status === 200) {
           if (routing.status === 'disabled') message = 'Your request is saved. Onboarding verification is not yet available.'
           else if (routing.status === 'delivered') message = 'Your onboarding eligibility check was received. This does not confirm an email subscription.'
-          else if (routing.status === 'withheld') message = 'The check could not establish onboarding eligibility. Make sure you completed the confirmation email.'
+          else if (routing.status === 'withheld') {
+            message = 'Your request is saved. We could not verify your onboarding status. If you already confirmed, you can contact support without repeating the form.'
+            reviewRequired = routing.code === 'producer_review_scope_withheld'
+          }
         }
       }
     } catch {
@@ -372,14 +376,18 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
             </h2>
             <p id="lifecycle-email-description" className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
               Ask for onboarding tips and occasional membership guidance at the email tied to your account. This
-              records your request only; email updates remain off unless you complete a separate email confirmation.
+              records your request only. Email updates remain off unless you complete a separate email confirmation.
             </p>
 
             {emailConsentStatus === 'checking' ? (
               <p role="status" className="mt-4 text-sm text-slate-600">Checking your saved email request...</p>
-            ) : emailConsentStatus === 'unavailable' ? (
+            ) : emailConsentStatus === 'unavailable' || emailConsentStatus === 'uncertain' ? (
               <div className="mt-4 text-sm text-slate-700">
-                <p role="status">We could not check your saved email request. Please try again before making another choice.</p>
+                {emailConsentStatus === 'uncertain' ? (
+                  <p role="alert">We couldn’t tell if your request was saved. Check again to see its status without submitting it twice.</p>
+                ) : (
+                  <p role="status">We could not check your saved email request. Please try again before making another choice.</p>
+                )}
                 <button
                   type="button"
                   onClick={() => setConsentCheckAttempt(attempt => attempt + 1)}
@@ -391,7 +399,7 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
             ) : emailConsentStatus === 'recorded' ? (
               <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
                 <p role="status">
-                  Request recorded. Complete the confirmation form, then use the confirmation link sent to your inbox.
+                  Request recorded. Complete the confirmation form with your membership email, then use the link in your inbox.
                   Email updates remain off until both steps are complete.
                 </p>
                 <a
@@ -400,17 +408,17 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
                   rel="noopener noreferrer"
                   className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-copper px-5 py-3 font-semibold text-white transition hover:bg-brand-copperDark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-copper"
                 >
-                  Send my confirmation email
+                  Open confirmation form
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 </a>
-                <p className="mt-4">After using the confirmation link in your inbox, check your onboarding status.</p>
+                <p className="mt-4">Already confirmed? Skip the form and check your onboarding status.</p>
                 <button
                   type="button"
                   onClick={checkEmailConfirmation}
                   disabled={currentConfirmationCheck?.pending || currentConfirmationCheck?.reviewRequired}
                   className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-emerald-300 bg-white px-4 py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-copper disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {currentConfirmationCheck?.pending ? 'Checking...' : 'Check my email confirmation'}
+                  {currentConfirmationCheck?.pending ? 'Checking...' : 'Check my onboarding status'}
                 </button>
                 {currentConfirmationCheck?.message ? <p role="status" className="mt-3">{currentConfirmationCheck.message}</p> : null}
                 {currentConfirmationCheck?.reviewRequired ? <Link href="/contact-us" className="mt-3 inline-flex min-h-11 items-center font-semibold underline">Contact support</Link> : null}
@@ -425,7 +433,6 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
                     disabled={emailConsentStatus === 'submitting'}
                     onChange={event => {
                       setEmailConsentRequested(event.target.checked)
-                      if (emailConsentStatus === 'error') setEmailConsentResult({ scope: consentScope, status: 'idle' })
                     }}
                   />
                   <span>I want optional onboarding and membership emails from Nested Objects.</span>
@@ -437,11 +444,6 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
                 >
                   {emailConsentStatus === 'submitting' ? 'Recording request...' : 'Record my request'}
                 </button>
-                {emailConsentStatus === 'error' ? (
-                  <p className="mt-3 text-sm text-red-700" role="alert">
-                    We could not record that request. Nothing was changed; please try again.
-                  </p>
-                ) : null}
               </form>
             )}
           </section>

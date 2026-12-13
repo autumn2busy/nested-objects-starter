@@ -385,6 +385,9 @@ test('authenticated Free welcome requires an unchecked deliberate choice before 
   assert.match(content(harness.tree), /remain off until both steps are complete/i)
   const confirmationLink = nodes(harness.tree, node => node.type === 'a' && node.props.href === 'https://awilliams.activehosted.com/f/90')[0]
   assert.ok(confirmationLink)
+  assert.match(content(confirmationLink), /Open confirmation form/)
+  assert.match(content(harness.tree), /with your membership email/)
+  assert.match(content(harness.tree), /Already confirmed\? Skip the form/)
   assert.equal(confirmationLink.props.target, '_blank')
   assert.equal(confirmationLink.props.rel, 'noopener noreferrer')
 })
@@ -408,7 +411,7 @@ test('welcome never presents the Free lifecycle choice for signed-out, loading, 
   }
 })
 
-test('welcome treats 202, 204, malformed, and failed consent responses as unrecorded', async () => {
+test('uncertain consent responses require a read-only recheck before another submit', async () => {
   const responses = [
     async () => ({ status: 202, json: async () => ({ recorded: false }) }),
     async () => ({ status: 204, json: async () => { throw new Error('No body') } }),
@@ -416,7 +419,7 @@ test('welcome treats 202, 204, malformed, and failed consent responses as unreco
     async () => { throw new Error('Synthetic network failure') },
   ]
 
-  for (const responder of responses) {
+  for (const [index, responder] of responses.entries()) {
     const harness = createHarness('../app/welcome/WelcomeActivation.tsx', 'WelcomeActivation', {
       isAuthenticated: true,
       planUid: 'L9nbKV9Z',
@@ -428,14 +431,31 @@ test('welcome treats 202, 204, malformed, and failed consent responses as unreco
     checkbox.props.onChange({ target: { checked: true } })
     harness.render({ isNewUser: false })
     const form = nodes(harness.tree, node => node.type === 'form')[0]
-    await form.props.onSubmit({ preventDefault() {} })
+    await Promise.all([form.props.onSubmit({ preventDefault() {} }), form.props.onSubmit({ preventDefault() {} })])
     harness.render({ isNewUser: false })
 
     assert.equal(nodes(harness.tree, node => node.props.role === 'status').length, 0)
     assert.equal(nodes(harness.tree, node => node.props.role === 'alert').length, 1)
-    assert.match(content(harness.tree), /Nothing was changed/i)
-    checkbox = nodes(harness.tree, node => node.type === 'input' && node.props.type === 'checkbox')[0]
-    assert.equal(checkbox.props.checked, true, 'the member can retry without the UI claiming success')
+    assert.match(content(harness.tree), /tell if your request was saved/i)
+    assert.doesNotMatch(content(harness.tree), /Nothing was changed|Request recorded/i)
+    assert.equal(nodes(harness.tree, node => node.type === 'form').length, 0)
+    assert.equal(harness.sideEffects.requests.length, 1, 'two fast submits cannot repeat the write')
+    const saved = index % 2 === 1
+    harness.setStatusResponder(async () => ({ status: 200, json: async () => ({
+      status: saved ? 'recorded' : 'not_recorded', recorded: saved, source: saved ? 'welcome' : null, confirmationRequired: true,
+    }) }))
+    nodes(harness.tree, node => node.type === 'button' && content(node) === 'Check again')[0].props.onClick()
+    harness.render()
+    await harness.settle()
+    assert.equal(harness.sideEffects.statusReads.length, 2)
+    assert.equal(harness.sideEffects.statusReads[1].options.method, 'GET')
+    assert.equal(harness.sideEffects.requests.length, 1)
+    if (saved) {
+      assert.match(content(harness.tree), /Request recorded/)
+      assert.equal(nodes(harness.tree, node => node.type === 'form').length, 0)
+    } else {
+      assert.equal(nodes(harness.tree, node => node.type === 'input' && node.props.type === 'checkbox')[0].props.checked, false)
+    }
   }
 })
 
@@ -512,7 +532,7 @@ test('confirmation checks require a deliberate action and distinguish received f
   for (const [status, recoveryRequired, expected] of [
     ['disabled', false, /verification is not yet available/],
     ['delivered', false, /does not confirm an email subscription/],
-    ['withheld', false, /could not establish onboarding eligibility/],
+    ['withheld', false, /could not verify your onboarding status/],
     ['failed', true, /Contact support before trying again/],
     ['delivered', true, /Contact support before trying again/],
   ]) {
@@ -524,7 +544,7 @@ test('confirmation checks require a deliberate action and distinguish received f
     harness.render({ isNewUser: false })
     await harness.settle()
     assert.equal(harness.sideEffects.requests.length, 0)
-    const check = nodes(harness.tree, node => node.type === 'button' && content(node) === 'Check my email confirmation')[0]
+    const check = nodes(harness.tree, node => node.type === 'button' && content(node) === 'Check my onboarding status')[0]
     assert.ok(check)
     await check.props.onClick()
     harness.render()
@@ -536,11 +556,30 @@ test('confirmation checks require a deliberate action and distinguish received f
     assert.equal(harness.sideEffects.requests[0].options.body, undefined)
     assert.match(content(harness.tree), expected)
     assert.doesNotMatch(content(harness.tree), /You are subscribed|Your email is confirmed|onboarding is active/i)
-    if (recoveryRequired) assert.equal(nodes(harness.tree, node => node.type === 'button' && content(node) === 'Check my email confirmation')[0].props.disabled, true)
+    if (recoveryRequired) assert.equal(nodes(harness.tree, node => node.type === 'button' && content(node) === 'Check my onboarding status')[0].props.disabled, true)
     harness.render()
     await harness.settle()
     assert.equal(harness.sideEffects.requests.length, 1, 'no automatic retry')
   }
+})
+
+test('a server-side review hold offers support instead of asking the member to repeat confirmation', async () => {
+  const harness = createHarness('../app/welcome/WelcomeActivation.tsx', 'WelcomeActivation', { isAuthenticated: true, planUid: 'L9nbKV9Z' })
+  harness.setStatusResponder(async () => ({ status: 200, json: async () => ({ status: 'recorded', recorded: true, source: 'signup', confirmationRequired: true }) }))
+  harness.setConfirmationResponder(async () => ({ status: 200, json: async () => ({ recorded: true,
+    routing: { status: 'withheld', code: 'producer_review_scope_withheld', recoveryRequired: false, automaticRetry: false },
+  }) }))
+  harness.render({ isNewUser: false })
+  await harness.settle()
+  const check = () => nodes(harness.tree, node => node.type === 'button' && content(node) === 'Check my onboarding status')[0]
+  await check().props.onClick()
+  harness.render()
+  await harness.settle()
+  assert.match(content(harness.tree), /without repeating the form/)
+  assert.doesNotMatch(content(harness.tree), /Make sure you completed|producer_review|You are subscribed/)
+  assert.ok(nodes(harness.tree, node => node.props.href === '/contact-us').length)
+  assert.equal(check().props.disabled, true)
+  assert.equal(harness.sideEffects.requests.length, 1)
 })
 
 test('an interrupted or malformed confirmation check stays unknown without an automatic retry', async () => {
@@ -555,7 +594,7 @@ test('an interrupted or malformed confirmation check stays unknown without an au
     harness.setConfirmationResponder(responder)
     harness.render({ isNewUser: false })
     await harness.settle()
-    await nodes(harness.tree, node => node.type === 'button' && content(node) === 'Check my email confirmation')[0].props.onClick()
+    await nodes(harness.tree, node => node.type === 'button' && content(node) === 'Check my onboarding status')[0].props.onClick()
     harness.render()
     await harness.settle()
     assert.match(content(harness.tree), /could not check your onboarding request/)
@@ -573,7 +612,7 @@ test('late confirmation results are discarded after changing the subscription cy
   harness.setConfirmationResponder(() => new Promise(resolve => { release = resolve }))
   harness.render({ isNewUser: false })
   await harness.settle()
-  const pending = nodes(harness.tree, node => node.type === 'button' && content(node) === 'Check my email confirmation')[0].props.onClick()
+  const pending = nodes(harness.tree, node => node.type === 'button' && content(node) === 'Check my onboarding status')[0].props.onClick()
   harness.render()
   assert.equal(nodes(harness.tree, node => node.type === 'button' && content(node) === 'Checking...')[0].props.disabled, true)
   harness.setAuth({ user: { sub: 'person-a', 'outseta:subscriptionUid': 'cycle-b' } })
