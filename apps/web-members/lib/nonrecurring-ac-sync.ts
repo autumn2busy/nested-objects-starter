@@ -4,7 +4,7 @@ import { DIRECTORY_PASS_PLAN_UID, PLAN_UIDS } from '@/lib/plan-config'
 import { assessDirectoryPassPayment, type PassOrderProjection } from '@/lib/directory-pass-payment'
 import { syncPassOrder, type PassOrderLease, type PassOrderSyncResult } from '@/lib/active-campaign-pass-orders'
 import { createNonrecurringAcClient, type AcRequest } from '@/lib/active-campaign-nonrecurring-client'
-import { mayCreateNonrecurringCustomer, readAccountTransactions, readPassPaymentEvidence, requireUid,
+import { mayCreateNonrecurringCustomer, readAccountTransactions, readBoundInvoice, readPassPaymentEvidence, requireUid,
   requireNumericId, verifyAccountPerson, type JsonRead, type NonrecurringMember } from '@/lib/nonrecurring-provider-reads'
 
 type Row = Record<string, any>
@@ -94,8 +94,7 @@ async function reconcileAccount(accountUid: string, invoiceUid: string | undefin
     // historical Pass invoice may reconcile an already-owned order after a plan change.
     if (purpose === 'pass') {
       if (invoiceUid) {
-        const scopedInvoice = await outseta(`billing/invoices/${invoiceUid}?donotlog=1`)
-        if (scopedInvoice.Uid !== invoiceUid || scopedInvoice.Subscription?.Account?.Uid !== accountUid) throw Error('invoice_identity_conflict')
+        const scopedInvoice = await readBoundInvoice(outseta, invoiceUid, accountUid)
         if (scopedInvoice.Subscription?.Plan?.Uid !== DIRECTORY_PASS_PLAN_UID || scopedInvoice.Subscription?.BillingRenewalTerm !== 4) {
           return { ...result, state: 'skipped', code: 'outside_pass_payment_scope' }
         }
@@ -156,8 +155,7 @@ async function reconcileAccount(accountUid: string, invoiceUid: string | undefin
     const invoiceIds = invoiceUid ? [invoiceUid] : [...new Set(transactions.filter(t => [2, 4].includes(t.BillingTransactionType)).map(t => requireUid(t.Invoice?.Uid)))]
     if (invoiceIds.length > 20) throw Error('invoice_scope_exceeds_limit')
     for (const uid of invoiceIds) {
-      const invoice = await outseta(`billing/invoices/${uid}?donotlog=1`)
-      if (invoice.Uid !== uid || invoice.Subscription?.Account?.Uid !== accountUid) throw Error('invoice_identity_conflict')
+      const invoice = await readBoundInvoice(outseta, uid, accountUid)
       if (invoice.Subscription?.Plan?.Uid !== DIRECTORY_PASS_PLAN_UID) continue
       if (invoice.AmountPaid === 0) { result.orders.push({ state: 'skipped', code: 'zero_charge_invoice', providerWrite: false }); continue }
       if (!config.stripeKey || !/^acct_[A-Za-z0-9]+$/.test(config.stripeAccountId || '')) throw Error('stripe_account_pin_required')
