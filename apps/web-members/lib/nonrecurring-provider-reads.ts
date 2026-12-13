@@ -78,13 +78,32 @@ export function mayCreateNonrecurringCustomer(account: Row, planUid: string, hel
     (account.IsArchived === undefined || account.IsArchived === false)
 }
 
+// Outseta returns the renewal term without either nested identity by default.
+// Keep every fresh read bound to the invoice and its owner, including the
+// final read used for Stripe reconciliation. Never infer a historical plan
+// from the account's current subscription.
+const invoiceFields = [
+  'Uid', 'AmountPaid', 'AmountOutstanding', 'AmountRefunded', 'AmountCredit',
+  'StripePaymentTransactionIds', 'BillingInvoiceStatus', 'Currency', 'IsUserGenerated',
+  'InvoiceLineItems.LineItemType', 'InvoiceLineItems.Amount', 'InvoiceLineItems.Tax',
+  'Subscription.Uid', 'Subscription.Account.Uid', 'Subscription.Plan.Uid', 'Subscription.BillingRenewalTerm',
+].join(',')
+
+export async function readBoundInvoice(read: JsonRead, invoiceUid: string, accountUid: string): Promise<Row> {
+  const invoice = await read(`billing/invoices/${requireUid(invoiceUid)}?donotlog=1&fields=${invoiceFields}`)
+  if (invoice.Uid !== invoiceUid || invoice.Subscription?.Account?.Uid !== requireUid(accountUid)) {
+    throw Error('invoice_identity_conflict')
+  }
+  requireUid(invoice.Subscription.Plan?.Uid)
+  return invoice
+}
+
 export async function readPassPaymentEvidence(input: {
   outseta: JsonRead; stripe: JsonRead; account: Row; member: NonrecurringMember
   invoiceUid: string; transactions: Row[]; expectedStripeAccountId: string; observedAt: string
 }): Promise<PassPaymentEvidence> {
   const { outseta, stripe, account: a, member, transactions: tx, observedAt } = input
-  const i = await outseta(`billing/invoices/${requireUid(input.invoiceUid)}?donotlog=1`)
-  if (i.Uid !== input.invoiceUid || i.Subscription?.Account?.Uid !== member.accountUid) throw Error('invoice_identity_conflict')
+  const i = await readBoundInvoice(outseta, input.invoiceUid, member.accountUid)
   const chargeIds = typeof i.StripePaymentTransactionIds === 'string'
     ? i.StripePaymentTransactionIds.split(',').map((s: string) => s.trim()).filter(Boolean) : []
   if (chargeIds.length !== 1 || !/^ch_[A-Za-z0-9]+$/.test(chargeIds[0])) throw Error('exact_charge_unavailable')

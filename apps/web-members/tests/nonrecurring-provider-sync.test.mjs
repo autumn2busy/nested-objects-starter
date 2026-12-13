@@ -132,7 +132,19 @@ test('payment reader pins Stripe account, normalizes Outseta UTC, and reads refu
       status: 'succeeded', capture_method: 'automatic', amount_received: 9900, currency: 'usd' }
     return { data: [], has_more: false }
   }
-  const input = { outseta: async () => invoice, stripe, account: a, member: { ...member, email: 'member@fixture.test' },
+  const input = { outseta: async path => {
+    const u = new URL(path, 'https://fixture.test/')
+    assert.equal(u.pathname, '/billing/invoices/Invoice1')
+    assert.equal(u.searchParams.get('donotlog'), '1')
+    const fields = u.searchParams.get('fields')?.split(',') ?? []
+    for (const field of ['Uid', 'Subscription.Account.Uid', 'Subscription.Plan.Uid', 'Subscription.Uid',
+      'Subscription.BillingRenewalTerm', 'BillingInvoiceStatus', 'Currency', 'AmountOutstanding', 'AmountPaid',
+      'AmountRefunded', 'AmountCredit', 'IsUserGenerated', 'StripePaymentTransactionIds',
+      'InvoiceLineItems.LineItemType', 'InvoiceLineItems.Amount', 'InvoiceLineItems.Tax']) {
+      assert.ok(fields.includes(field), 'missing explicit invoice field ' + field)
+    }
+    return invoice
+  }, stripe, account: a, member: { ...member, email: 'member@fixture.test' },
     invoiceUid: 'Invoice1', transactions: tx, expectedStripeAccountId: 'acct_fixture', observedAt: now }
   const evidence = await reads.readPassPaymentEvidence(input)
   assert.equal(evidence.transactions[0].occurredAt, '2026-11-14T17:59:05.000Z')

@@ -57,7 +57,15 @@ function fixture({ mode = 'verify', missing = false, held = false, profileMissin
       if (path.includes('/crm/accounts/')) return respond(account)
       if (path.includes('/crm/people/')) return respond({ Uid: 'Person01', Email: profile.user_email, PersonAccount: [{ IsPrimary: true, Account: { Uid: account.Uid } }] })
       if (path.includes('/billing/transactions/')) return respond({ metadata: { total: 0 }, items: [] })
-      if (path.includes('/billing/invoices/')) return respond(invoice)
+      if (path.includes('/billing/invoices/')) {
+        assert.equal(u.searchParams.get('donotlog'), '1')
+        const fields = u.searchParams.get('fields')?.split(',') ?? []
+        // Outseta's default invoice contains the term but omits both nested identities.
+        const subscription = { ...invoice.Subscription }
+        if (!fields.includes('Subscription.Account.Uid')) delete subscription.Account
+        if (!fields.includes('Subscription.Plan.Uid')) delete subscription.Plan
+        return respond({ ...invoice, Subscription: subscription })
+      }
     }
     if (method === 'POST') {
       const body = JSON.parse(init.body)
@@ -172,12 +180,25 @@ test('Pass purpose requires existing stored contact and customer links even for 
 
 for (const [name, change] of [
   ['another product', f => f.invoice.Subscription.Plan.Uid = 'ProPlan1'],
+  ['missing account', f => delete f.invoice.Subscription.Account],
+  ['missing plan', f => delete f.invoice.Subscription.Plan],
   ['recurring invoice', f => f.invoice.Subscription.BillingRenewalTerm = 1],
   ['another account', f => f.invoice.Subscription.Account.Uid = 'Other001'],
 ]) test('Pass operator blocks ' + name + ' before AC identity operations', async () => {
   const f = fixture(); f.env.AC_PASS_PAYMENT_SYNC_MODE = 'apply'; change(f)
   const r = await f.runPass('Invoice1'); assert.notEqual(r.state, 'verified')
   assert.equal(f.calls.some(x => x.includes('/api/3/') || !x.startsWith('GET:')), false)
+})
+
+test('verify mode explicitly requests nested identities on both Pass reads and skips zero cash', async () => {
+  const f = fixture()
+  f.env.AC_PASS_PAYMENT_SYNC_MODE = 'verify'
+  f.account.CurrentSubscription.Plan.Uid = 'PassPlan'
+  const result = await f.runPass('Invoice1')
+  assert.equal(result.orders[0]?.code, 'zero_charge_invoice')
+  assert.equal(result.providerWrite, false)
+  assert.equal(f.calls.filter(x => x.includes('/billing/invoices/')).length, 2)
+  assert.ok(f.calls.every(x => x.startsWith('GET:')))
 })
 
 test('historical Pass invoice after cancellation retains existing-identity readback without creation', async () => {
