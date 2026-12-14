@@ -84,6 +84,13 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
   const firedSignupCompletedEvent = useRef(false)
   const firedMemberActivatedTag = useRef(false)
 
+  // Auth may finish after the browser has tried to find the fragment.
+  useEffect(() => {
+    if (consentScope && window.location?.hash === '#lifecycle-email-heading') {
+      document.getElementById('lifecycle-email-heading')?.scrollIntoView({ block: 'start' })
+    }
+  }, [consentScope])
+
   useEffect(() => {
     const requestScope = { active: true }
     consentRequestScope.current = requestScope
@@ -360,7 +367,7 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
             aria-labelledby="lifecycle-email-heading"
           >
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-copper">Optional email guidance</p>
-            <h2 id="lifecycle-email-heading" className="mt-2 text-xl font-semibold text-slate-900">
+            <h2 id="lifecycle-email-heading" className="mt-2 scroll-mt-28 text-xl font-semibold text-slate-900">
               Request practical member tips by email
             </h2>
             <p id="lifecycle-email-description" className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">

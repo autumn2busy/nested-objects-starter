@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import vm from 'node:vm'
+import { z } from 'zod/v4'
 
 const require = createRequire(import.meta.url)
 const ts = require('typescript')
@@ -79,6 +80,7 @@ function database({ rows = [], writeError = null, readError = null, noPersistenc
 const next = { NextResponse: { json: (body, options) => Response.json(body, options) } }
 function callbackHarness(options = {}) {
   const db = database(options)
+  const outcomes = []
   const route = load('../app/api/webhooks/outseta/signup-consent/route.ts', {
     'next/server': next, '@/lib/security': security, '@/lib/plan-config': { PLAN_UIDS: { FREE: free } },
     '@/lib/supabase-server': { createServiceRoleClient() { db.calls.clients++; return db.supabase } },
@@ -88,7 +90,8 @@ function callbackHarness(options = {}) {
       if (options.routingError) throw new Error('Synthetic uncertainty')
       return options.routing ?? { status: 'disabled', code: 'producer_disabled', recoveryRequired: false }
     } },
-  }, { process: { env: { OUTSETA_WEBHOOK_SECRET: secret, ...options.environment } } })
+  }, { console: { info: (...values) => outcomes.push(values) },
+    process: { env: { OUTSETA_WEBHOOK_SECRET: secret, ...options.environment } } })
   async function post(payload = bundle(), { signature, raw, headers = {} } = {}) {
     const body = raw ?? JSON.stringify(payload)
     const signed = 'sha256=' + createHmac('sha256', Buffer.from(secret, 'hex')).update(body).digest('hex')
@@ -96,7 +99,7 @@ function callbackHarness(options = {}) {
       method: 'POST', headers: { 'x-hub-signature-256': signature ?? signed, ...headers }, body,
     }))
   }
-  return { ...db, post }
+  return { ...db, post, outcomes }
 }
 function statusHarness({ user = { sub: 'SyntheticPerson', 'outseta:subscriptionUid': 'SyntheticCycle', 'outseta:planUid': free }, ...options } = {}) {
   const db = database(options)
@@ -203,6 +206,49 @@ test('signed persistence is verified and retry does not overwrite the original r
   assert.equal(h.calls.journeys.length, 2)
   assert.deepEqual(h.calls.journeys[0], { kind: 'consent_recorded', occurredAt: started,
     outsetaPersonUid: 'SyntheticPerson', subscriptionUid: 'SyntheticCycle' })
+})
+test('a signed signup reaches the runtime only for the same account and cycle, with confirmation still required', async () => {
+  const h = callbackHarness()
+  assert.equal((await h.post()).status, 200)
+  const [saved] = h.stored.values()
+  const runtime = load('../../agent-runtime/src/sensors/free-journey-consent-receipt.ts', {
+    'node:crypto': { createHash }, zod: { z },
+  })
+  const row = runtime.freeJourneyConsentSourceRowSchema.parse({
+    ...saved, id: '31800000-0000-4000-8000-000000000001',
+  })
+  const request = {
+    clientEventId: row.client_event_id, memberUid: row.member_uid, eventName: row.event_name,
+    occurredAt: row.occurred_at, eventData: row.event_data,
+  }
+  const scope = {
+    outsetaPersonUid: 'SyntheticPerson', outsetaAccountUid: 'SyntheticAccount', subscriptionUid: 'SyntheticCycle',
+    memberSince: created, cycleStartedAt: started, observedAt: new Date(now).toISOString(), now: new Date(now).toISOString(),
+  }
+  assert.equal(runtime.isCurrentCycleConsentReceipt(request, scope), true)
+  for (const key of ['outsetaPersonUid', 'outsetaAccountUid', 'subscriptionUid']) {
+    assert.equal(runtime.isCurrentCycleConsentReceipt(request, { ...scope, [key]: 'Other' }), false)
+  }
+  assert.equal(h.calls.journeys.length, 1)
+  assert.equal(h.calls.journeys[0].kind, 'consent_recorded')
+})
+test('signup diagnostics contain only fixed labels, including when an upstream result contains identifying text', async () => {
+  const h = callbackHarness({ routing: { status: 'failed', code: 'SyntheticPerson', recoveryRequired: true } })
+  await h.post(bundle(), { signature: 'invalid' })
+  const unchecked = bundle()
+  unchecked.Person.NoLifecycleEmailRequested = false
+  await h.post(unchecked)
+  const malformed = bundle()
+  delete malformed.Account.Created
+  await h.post(malformed)
+  await h.post()
+  assert.deepEqual(h.outcomes, [
+    ['signup-consent', 'not_recorded', 'invalid_signature'],
+    ['signup-consent', 'not_recorded', 'not_requested'],
+    ['signup-consent', 'not_recorded', 'immutable_creation_chronology_unavailable'],
+    ['signup-consent', 'recorded', 'other'],
+  ])
+  assert.equal(h.stored.size, 1)
 })
 test('missing or bad signing configuration cannot access storage', async () => {
   for (const options of [{ environment: { OUTSETA_WEBHOOK_SECRET: '' } }, {}]) {

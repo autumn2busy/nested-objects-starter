@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'apps/web-members/**'
+      - 'apps/agent-runtime/src/sensors/free-journey-consent-receipt.ts'
+      - 'apps/agent-runtime/src/operations/active-campaign-free-journey.ts'
       - 'supabase/migrations/*contact_submissions*.sql'
       - 'supabase/migrations/*training_prerequisite_waivers*.sql'
       - 'supabase/validation/*contact_receipt*.sql'
@@ -33,6 +35,10 @@ jobs:
         working-directory: apps/web-members
         run: npm run audit:member-surfaces
 
+      - name: Verify directory field semantics and profile formatting
+        working-directory: apps/web-members
+        run: node --test tests/firm-work-setting.test.mjs tests/firm-web-link.test.mjs tests/firm-data-quality-audit.test.mjs tests/directory-filter-access.test.mjs
+
       - name: Verify signed login handoff and portal protection
         working-directory: apps/web-members
         run: node --test tests/auth-login-return.test.mjs tests/auth-provider-session-race.test.mjs tests/member-profile-access.test.mjs tests/inspector-start-guide.test.mjs tests/homepage-free-signup.test.mjs tests/directory-filter-access.test.mjs
@@ -43,8 +49,21 @@ jobs:
 
       - name: Verify membership management and checkout recovery
         working-directory: apps/web-members
-        run: node --test tests/membership-management.test.mjs tests/outseta-pricing-loader.test.mjs tests/pricing-accuracy.test.mjs tests/pricing-handoff.test.mjs tests/pricing-login-session.test.mjs tests/pricing-preview-login.test.mjs
+        run: node --test tests/membership-management.test.mjs tests/outseta-pricing-loader.test.mjs tests/pricing-accuracy.test.mjs tests/pricing-handoff.test.mjs tests/pricing-login-session.test.mjs tests/pricing-preview-login.test.mjs tests/directory-pass-plan-access.test.mjs tests/directory-pass-entitlement.test.mjs tests/directory-pass-marketing-boundary.test.mjs
 
+      - name: Verify Free signup consent, onboarding and conversion eligibility without sending
+        working-directory: apps/web-members
+        run: >-
+          node --test tests/signup-email-consent.test.mjs tests/free-journey-operation-producer.test.mjs
+          tests/profile-free-journey-routing.test.mjs tests/active-campaign-free-journey.test.mjs
+          tests/conversion-events.test.mjs
+
+      - name: Verify Directory Pass billing and profile-tier migration
+        working-directory: apps/web-members
+        run: node --test tests/active-campaign-sync.test.mjs tests/outseta-billing-stage.test.mjs tests/directory-pass-lifecycle.test.mjs tests/directory-pass-tier-migration.test.mjs
+      - name: Verify nonrecurring payment evidence, no-email providers and receipt recovery
+        working-directory: apps/web-members
+        run: node --test tests/free-customer-operator.test.mjs tests/stripe-readiness.test.mjs tests/directory-pass-payment.test.mjs tests/nonrecurring-provider-sync.test.mjs tests/nonrecurring-account-sync.test.mjs tests/ac-pass-receipts-migration.test.mjs
       - name: Lint and typecheck member app
         working-directory: apps/web-members
         run: |
