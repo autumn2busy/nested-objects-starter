@@ -90,7 +90,7 @@ test('preparing and reviewing a request stays in the page until the firm acts', 
 
 test('contact, services and the former posting flow reach the partner entry point', async () => {
   const rules = await createRequire(import.meta.url)('../next.config.js').redirects()
-  for (const path of ['/contact','/services']) assert.equal(rules.find(rule => rule.source === path)?.destination, '/partnerships')
+  for (const path of ['/contact','/services','/post-a-job']) assert.equal(rules.find(rule => rule.source === path)?.destination, '/partnerships')
   assert.match(read('app/post-a-job/page.tsx'), /redirect\('\/partnerships'\)/)
   const home = renderToStaticMarkup(Home())
   assert.match(home, /href="\/partnerships\?interest=listing"/)
