@@ -24,10 +24,10 @@ export function FirmRecommendation({ status, note, reviewedAt, compact = false, 
     </span>
   )
 
-  if (compact) return <span className={className} aria-label="Nested Objects editorial recommendation">{badge}</span>
+  if (compact) return <span className={className}>{badge}</span>
 
   return (
-    <div className={`min-w-0 ${className}`} aria-label="Nested Objects editorial recommendation">
+    <div className={`min-w-0 ${className}`}>
       {badge}
       {recommendation.note && (
         <p className="mt-2 max-w-3xl whitespace-pre-line break-words text-sm leading-6 text-slate-700 [overflow-wrap:anywhere]">
