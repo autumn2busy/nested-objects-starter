@@ -6,8 +6,8 @@ import './globals.css'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://firms.nestedobjects.com'),
-  title: { default: 'Nested Objects for Firms — Better connections in field services', template: '%s | Nested Objects for Firms' },
-  description: 'Meet Nested Objects, explore proposed firm collaborations, and try a clearly labeled sample inspector experience.',
+  title: { default: 'Nested Objects for Firms — Field recruiting and firm listings', template: '%s | Nested Objects for Firms' },
+  description: 'Request a firm listing, discuss recruiting for inspections and property preservation, or explore a field service partnership.',
   openGraph: { type: 'website', siteName: 'Nested Objects for Firms', locale: 'en_US' },
   robots: { index: true, follow: true },
 }

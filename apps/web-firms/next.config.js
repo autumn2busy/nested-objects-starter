@@ -7,10 +7,10 @@ const nextConfig = {
       { source: '/job-directory-1', destination: '/hiring-firms', permanent: true },
       { source: '/about-us', destination: '/about', permanent: true },
       { source: '/qualifications', destination: '/about', permanent: true },
-      { source: '/services', destination: '/about', permanent: true },
+      { source: '/services', destination: '/partnerships', permanent: false },
       { source: '/news', destination: '/guides', permanent: true },
       // Catch any old GoDaddy builder paths
-      { source: '/contact', destination: '/contact', permanent: true },
+      { source: '/contact', destination: '/partnerships', permanent: false },
     ]
   },
 
