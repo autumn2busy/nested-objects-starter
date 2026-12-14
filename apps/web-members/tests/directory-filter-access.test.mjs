@@ -347,7 +347,8 @@ test('a paid firm card shows the owner recommendation without replacing its rati
   const article = html.match(/<article\b[^>]*>[\s\S]*?<\/article>/)?.[0]
   assert.ok(article)
   assert.equal([...article.matchAll(/Not recommended by Nested Objects/g)].length, 1)
-  assert.match(article, /aria-label="Nested Objects editorial recommendation"/)
+  assert.doesNotMatch(article, /aria-label="Nested Objects editorial recommendation"/,
+    'The visible recommendation status must remain available to accessible link naming')
   assert.match(article, /aria-label="Rated 4\.8 out of 5 stars"/)
   assert.match(article, /Directory Listed/)
   assert.doesNotMatch(article, /<span>Vendor verified<\/span>/)
