@@ -36,6 +36,12 @@ function load(relativePath, imports = {}, globals = {}) {
 
 const nextLink = { default: ({ children, ...props }) => React.createElement('a', props, children) }
 const utils = load('../lib/utils.ts')
+const firmEvidence = load('../lib/firm-evidence.ts', {
+  './firm-web-link': load('../lib/firm-web-link.ts'),
+})
+const firmRecommendation = load('../components/directory/FirmRecommendation.tsx', {
+  '@/lib/firm-evidence': firmEvidence,
+})
 const uiImports = { '@/lib/utils': utils }
 const actions = load('../app/hiring-firms/DirectoryActions.tsx', {
   'next/link': nextLink,
@@ -50,6 +56,7 @@ const directory = load('../app/hiring-firms/DirectoryView.tsx', {
   '@/components/ui/input': load('../components/ui/input.tsx', uiImports),
   '@/components/ui/select': load('../components/ui/select.tsx', uiImports),
   '@/components/ui/StarRating': load('../components/ui/StarRating.tsx'),
+  '@/components/directory/FirmRecommendation': firmRecommendation,
   './constants': load('../app/hiring-firms/constants.ts'),
   './DirectoryActions': actions,
 })
@@ -324,6 +331,32 @@ test('a research timestamp alone never labels a directory card vendor verified',
   assert.match(unverified, /Directory Listed/)
   const verified = renderToStaticMarkup(React.createElement(directory.DirectoryView, { ...props, initialFirms: [{ ...props.initialFirms[0], vendor_verified: true }] }))
   assert.match(verified, /<span>Vendor verified<\/span>/)
+})
+
+test('a paid firm card shows the owner recommendation without replacing its rating or vendor status', () => {
+  const scenario = scenarios.find(item => item.name === 'Pro')
+  const firm = Object.freeze({
+    ...firms[0], contractor_rating: 4.8, vendor_verified: false,
+    recommendation_status: 'not_recommended',
+    recommendation_note: 'Owner editorial decision. Listed for reference.',
+    recommendation_reviewed_at: '2026-12-14T17:42:18.123456+00:00',
+  })
+  const html = renderToStaticMarkup(React.createElement(directory.DirectoryView, {
+    ...propsFor(scenario), initialFirms: [firm],
+  }))
+  const article = html.match(/<article\b[^>]*>[\s\S]*?<\/article>/)?.[0]
+  assert.ok(article)
+  assert.equal([...article.matchAll(/Not recommended by Nested Objects/g)].length, 1)
+  assert.match(article, /aria-label="Nested Objects editorial recommendation"/)
+  assert.match(article, /aria-label="Rated 4\.8 out of 5 stars"/)
+  assert.match(article, /Directory Listed/)
+  assert.doesNotMatch(article, /<span>Vendor verified<\/span>/)
+  assert.ok(!article.includes(firm.recommendation_note), 'Compact cards keep the full editorial note on the profile')
+  assert.doesNotMatch(article, /Recommendation reviewed|Invalid Date/)
+  assert.match(article, /href="\/firms\/fixture-1"/)
+  assert.equal(firm.contractor_rating, 4.8)
+  assert.equal(firm.vendor_verified, false)
+  assert.equal(firm.recommendation_reviewed_at, '2026-12-14T17:42:18.123456+00:00')
 })
 
 // Emulate exact PostgREST source equality: OR aliases include Remote; an AND rejects it.
