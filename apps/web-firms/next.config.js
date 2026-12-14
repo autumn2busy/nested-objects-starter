@@ -1,23 +1,22 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // 301 redirects from old GoDaddy site
   async redirects() {
+    const members = 'https://members.nestedobjects.com'
     return [
-      // Old GoDaddy routes → new equivalents
-      { source: '/job-directory-1', destination: '/hiring-firms', permanent: true },
-      { source: '/about-us', destination: '/about', permanent: true },
-      { source: '/qualifications', destination: '/about', permanent: true },
-      { source: '/services', destination: '/about', permanent: true },
-      { source: '/news', destination: '/guides', permanent: true },
-      // Catch any old GoDaddy builder paths
-      { source: '/contact', destination: '/contact', permanent: true },
+      { source: '/pricing', destination: '/#possibilities', permanent: false },
+      { source: '/services', destination: '/partnerships', permanent: false },
+      { source: '/contact', destination: '/partnerships', permanent: false },
+      // Old bookmarks and cached redirects can still reach these paths.
+      ...['/about', '/about-us', '/qualifications'].map(source => ({
+        source, destination: members + '/about-us', permanent: false,
+      })),
+      ...['/job-directory-1', '/hiring-firms'].map(source => ({
+        source, destination: members + '/hiring-firms', permanent: false,
+      })),
+      ...['/news', '/guides'].map(source => ({
+        source, destination: members + '/guides', permanent: false,
+      })),
     ]
-  },
-
-  // Rewrites: proxy /hiring-firms preview to members site for now
-  // (will build a public preview later)
-  async rewrites() {
-    return []
   },
 }
 
