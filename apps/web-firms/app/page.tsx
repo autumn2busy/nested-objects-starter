@@ -1,11 +1,12 @@
 import Link from 'next/link'
 import { services } from '../lib/firm-inquiry'
+import { offers } from '../lib/firm-offers'
 import { ArrowRight, BookOpen, Users, Building2, MapPin } from 'lucide-react'
 
 const possibilities = [
-  { icon: Building2, key: 'listing', action: 'Prepare a listing request' },
-  { icon: Users, key: 'coverage', action: 'Describe a coverage gap' },
-  { icon: BookOpen, key: 'partnership', action: 'Introduce your program' },
+  { icon: Building2, key: 'listing', action: 'Request a listing' },
+  { icon: Users, key: 'coverage', action: 'Compare recruiting options' },
+  { icon: BookOpen, key: 'partnership', action: 'Discuss a partnership' },
 ] as const
 
 export default function FirmsHomePage() {
@@ -16,9 +17,9 @@ export default function FirmsHomePage() {
           <div>
             <p className="eyebrow text-emerald-300">Nested Objects for firms</p>
             <h1 className="mt-5 text-4xl font-bold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-6xl">Looking for field inspectors or <span className="text-emerald-400">preservation crews?</span></h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-300">Tell us what work you need covered and where. Request a firm listing, discuss a recruiting pilot or introduce your field program.</p>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-300">List your company for free, get help recruiting for a hard-to-fill territory or share a training program with field professionals.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/partnerships?interest=listing" className="button button-bright">Request a firm listing <ArrowRight size={17} aria-hidden /></Link>
+              <Link href="#possibilities" className="button button-bright">Compare services <ArrowRight size={17} aria-hidden /></Link>
               <Link href="/inspectors" className="button button-dark">See sample profiles</Link>
             </div>
             <p className="mt-4 text-sm text-slate-400">No account needed. The demo uses fictional profiles.</p>
@@ -37,18 +38,37 @@ export default function FirmsHomePage() {
       </section>
       <section className="page-shell py-14 sm:py-16" id="possibilities">
         <p className="eyebrow text-brand">How we can help</p>
-        <h2 className="section-title">Choose a starting point.</h2>
-        <div className="mt-8 grid gap-5 md:grid-cols-3">
+        <h2 className="section-title">What would you like to do?</h2>
+        <div className="mt-8 grid gap-5 lg:grid-cols-3">
           {possibilities.map(item => (
-            <article className="b2b-card flex flex-col p-6" key={item.key}>
-              <item.icon className="text-brand" size={26} aria-hidden />
-              <h3 className="mt-5 text-xl font-bold">{services[item.key].title}</h3>
-              <p className="mb-4 mt-3 text-sm leading-7 text-slate-600">{services[item.key].detail}</p>
-              <Link className="mt-auto inline-flex min-h-11 items-center gap-2 text-sm font-bold text-brand hover:underline"
+            <article className="b2b-card flex min-w-0 flex-col p-6" key={item.key}>
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-light text-brand">
+                <item.icon size={24} aria-hidden />
+              </div>
+              <h3 className="mt-5 text-xl font-bold tracking-tight">{services[item.key].title}</h3>
+              <p className="mt-3 text-sm leading-6 text-slate-600">{services[item.key].detail}</p>
+              {item.key === 'partnership' ? (
+                <div className="my-5 rounded-xl bg-brand-light p-5">
+                  <p className="font-bold text-brand">Terms discussed privately</p>
+                  <p className="mt-3 text-sm leading-6 text-slate-700">Share your audience and a goal. We’ll explore a format together, from a live demonstration to a hands-on workshop.</p>
+                </div>
+              ) : (
+                <ul className="mb-5 mt-4 divide-y divide-slate-200">
+                  {offers[item.key].map(offer => (
+                    <li className="py-3 text-sm" key={offer.id}>
+                      <p className="font-bold text-brand">{offer.price}</p>
+                      <p className="mt-1 font-semibold">{offer.title}</p>
+                      <p className="mt-1 leading-5 text-slate-600">{offer.summary}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link className="button button-primary mt-auto w-full"
                 href={'/partnerships?interest=' + item.key}>{item.action}<ArrowRight size={16} aria-hidden /></Link>
             </article>
           ))}
         </div>
+        <p className="mt-6 text-sm leading-6 text-slate-600">We confirm scope and price in writing before any paid work begins. Your firm makes hiring decisions, assigns work and pays contractors. Responses, hires and coverage aren’t guaranteed.</p>
       </section>
       <section className="border-y border-slate-200 bg-white">
         <div className="page-shell grid gap-12 py-16 md:grid-cols-2">

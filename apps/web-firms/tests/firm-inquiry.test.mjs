@@ -2,13 +2,33 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
+import { compileFunction } from 'node:vm'
+import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
 
 const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8')
-const js = ts.transpileModule(read('lib/firm-inquiry.ts'), {
-  compilerOptions: { module: ts.ModuleKind.ESNext },
-}).outputText
-const { getInterest, services, requestText, emailDraft } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'))
+// Render the actual routes with the app's React, Link and icon dependencies.
+// Keep the TypeScript loader local to these tests instead of installing a global hook.
+function load(path, imports = {}) {
+  const js = ts.transpileModule(read(path), {
+    fileName: path,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+  }).outputText
+  const exports = {}
+  const require = createRequire(import.meta.url)
+  compileFunction(js, ['exports', 'require'], { filename: path })(exports, id => imports[id] ?? require(id))
+  return exports
+}
+const inquiry = load('lib/firm-inquiry.ts')
+const catalog = load('lib/firm-offers.ts')
+const { getInterest, services, requestText, emailDraft } = inquiry
+const { offers } = catalog
+const builder = load('app/partnerships/InquiryBuilder.tsx', { '../../lib/firm-inquiry': inquiry })
+const Home = load('app/page.tsx', { '../lib/firm-inquiry': inquiry, '../lib/firm-offers': catalog }).default
+const Inquiries = load('app/partnerships/page.tsx', {
+  '../../lib/firm-inquiry': inquiry, '../../lib/firm-offers': catalog, './InquiryBuilder': builder,
+}).default
+const renderInquiry = interest => renderToStaticMarkup(Inquiries({ searchParams: { interest } }))
 const details = {
   company: 'Sample & Co.', scope: 'Inspections and preservation',
   area: 'Sample County, PA', route: 'https://example.test/apply?role=crew&region=NE',
@@ -72,8 +92,73 @@ test('contact, services and the former posting flow reach the partner entry poin
   const rules = await createRequire(import.meta.url)('../next.config.js').redirects()
   for (const path of ['/contact','/services']) assert.equal(rules.find(rule => rule.source === path)?.destination, '/partnerships')
   assert.match(read('app/post-a-job/page.tsx'), /redirect\('\/partnerships'\)/)
-  const home = read('app/page.tsx')
+  const home = renderToStaticMarkup(Home())
   assert.match(home, /href="\/partnerships\?interest=listing"/)
   assert.match(home, /fictional profiles/i)
   assert.doesNotMatch(home, /guaranteed placement|2,400\+|Post Your First Job Free/)
+})
+
+test('the homepage and every inquiry route present the same three entry points', () => {
+  const home = renderToStaticMarkup(Home())
+  const paths = { listing: 'List Your Company', coverage: 'Recruit Field Professionals', partnership: 'Partner With Us' }
+  assert.equal((home.match(/<article\b/g) ?? []).length, 3)
+  for (const [key, label] of Object.entries(paths)) {
+    assert.ok(home.includes('href="/partnerships?interest=' + key + '"'))
+    assert.ok(home.includes(label))
+    const page = renderInquiry(key)
+    assert.equal((page.match(/aria-current="page"/g) ?? []).length, 1)
+    assert.ok(page.includes('href="/partnerships?interest=' + key + '#request"'))
+    for (const title of Object.values(paths)) assert.ok(page.includes(title))
+    assert.equal((page.match(/type="radio"/g) ?? []).length, offers[key].length)
+  }
+})
+
+test('listing defaults to free, distinguishes featured visibility and offers no active sourcing', () => {
+  const page = renderInquiry('listing')
+  assert.match(page, /Free/)
+  assert.match(page, /\$99\/month/)
+  assert.match(page, /labeled Featured in relevant results/)
+  assert.match(page, /availability and confirmation before billing/)
+  assert.match(page, /Payment never changes your rating/)
+  assert.match(page, /Neither listing includes active sourcing/)
+  assert.match(page, /<input(?=[^>]*value="basic")(?=[^>]*checked="")[^>]*>/)
+  assert.doesNotMatch(page, /\$499|\$2,000/)
+})
+
+test('recruiting separates campaign, recurring service and new coverage without preselecting a paid option', () => {
+  const page = renderInquiry('coverage')
+  assert.doesNotMatch(page, /checked=""|\$99/)
+  assert.equal((page.match(/type="radio"/g) ?? []).length, 3)
+  for (const text of ['$499 one-time', '$499/month', '$2,000 per pilot', 'Your team screens applicants',
+    'No renewal or automatic upgrade', 'initial screening', 'monthly report', 'New campaigns are scoped separately',
+    'new roster', 'pays contractors directly']) assert.ok(page.includes(text), text)
+  assert.match(page, /inquiry only/i)
+  assert.match(page, /guarantee responses, hires or coverage/)
+})
+
+test('each service keeps its own scope and price in the reviewed text and email subject', () => {
+  for (const interest of ['listing', 'coverage']) {
+    for (const offer of offers[interest]) {
+      const body = requestText(interest, details, offer)
+      const link = new URL(emailDraft(interest, body, offer))
+      assert.ok(body.includes(offer.title) && body.includes(offer.price) && body.includes(offer.inquiry))
+      assert.match(body, /does not authorize work or billing/)
+      assert.equal(link.searchParams.get('body').replaceAll('\r\n', '\n'), body)
+      assert.equal(link.searchParams.get('subject'), services[interest].title + ' — ' + offer.title + ' (' + offer.price + ')')
+      for (const other of offers[interest].filter(item => item.id !== offer.id)) assert.ok(!body.includes(other.title))
+    }
+  }
+})
+
+test('partnerships never inherit listing or recruiting prices, even with a stale paid selection', () => {
+  const page = renderInquiry('partnership')
+  assert.doesNotMatch(page, /\$\d|type="radio"|monthly report|\brenewal\b/i)
+  assert.match(page, /terms privately/)
+  for (const stale of [...offers.listing, ...offers.coverage]) {
+    const body = requestText('partnership', details, stale)
+    const link = new URL(emailDraft('partnership', body, stale))
+    assert.doesNotMatch(body, /\$\d|Application route|Priority territory/)
+    assert.equal(link.searchParams.get('subject'), 'Partner With Us')
+    assert.match(body, /terms privately/)
+  }
 })
