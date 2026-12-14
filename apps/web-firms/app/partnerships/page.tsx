@@ -7,6 +7,7 @@ import { InquiryBuilder } from './InquiryBuilder'
 
 export const metadata: Metadata = {
   title: 'Firm listings, recruiting and partnerships',
+  alternates: { canonical: '/partnerships' },
   description: 'Introduce your firm, request a listing or discuss recruiting and field programs with Nested Objects.',
 }
 
@@ -17,7 +18,7 @@ export default function PartnershipsPage({ searchParams }: { searchParams?: { in
     <main id="main-content" className="page-shell py-10 sm:py-16">
       <p className="eyebrow text-brand">Get started</p>
       <h1 className="section-title">What does your team need?</h1>
-      <p className="section-copy max-w-2xl">Choose a starting point and prepare a short message for our team. No account needed.</p>
+      <p className="section-copy max-w-2xl">Choose a service and review your request. Send it from your email app or copy it into an existing conversation. No account needed.</p>
       <nav aria-label="Type of request" className="mt-7 grid gap-3 md:grid-cols-3">
         {(Object.keys(services) as Interest[]).map(key => {
           const current = interest === key

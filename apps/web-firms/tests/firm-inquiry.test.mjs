@@ -162,3 +162,52 @@ test('partnerships never inherit listing or recruiting prices, even with a stale
     assert.match(body, /terms privately/)
   }
 })
+
+test('legacy public links never strand firms on a missing local page', async () => {
+  const rules = await createRequire(import.meta.url)('../next.config.js').redirects()
+  const expected = {
+    '/pricing': '/#possibilities',
+    '/about': 'https://members.nestedobjects.com/about-us',
+    '/about-us': 'https://members.nestedobjects.com/about-us',
+    '/qualifications': 'https://members.nestedobjects.com/about-us',
+    '/job-directory-1': 'https://members.nestedobjects.com/hiring-firms',
+    '/hiring-firms': 'https://members.nestedobjects.com/hiring-firms',
+    '/news': 'https://members.nestedobjects.com/guides',
+    '/guides': 'https://members.nestedobjects.com/guides',
+  }
+  for (const [source, destination] of Object.entries(expected)) {
+    assert.deepEqual(rules.filter(rule => rule.source === source).map(rule => rule.destination), [destination])
+  }
+  assert.match(renderToStaticMarkup(Home()), /id="possibilities"/)
+})
+
+test('the sitemap only advertises public firm pages and leaves samples out of search', () => {
+  const entries = load('app/sitemap.ts').default()
+  assert.deepEqual(entries.map(item => item.url), [
+    'https://firms.nestedobjects.com/',
+    'https://firms.nestedobjects.com/partnerships',
+    'https://firms.nestedobjects.com/dashboard',
+  ])
+  for (const file of ['app/inspectors/page.tsx','app/inspectors/[id]/page.tsx','app/inspectors/[id]/resume/page.tsx']) {
+    assert.match(read(file), /robots:\s*\{\s*index:\s*false/)
+  }
+})
+
+test('only production allows crawling and advertises the firms sitemap', () => {
+  const robots = load('app/robots.ts').default
+  const prior = process.env.VERCEL_ENV
+  try {
+    for (const env of ['development', 'preview']) {
+      process.env.VERCEL_ENV = env
+      assert.deepEqual(robots(), { rules: [{ userAgent: '*', disallow: '/' }] })
+    }
+    process.env.VERCEL_ENV = 'production'
+    assert.deepEqual(robots(), {
+      rules: [{ userAgent: '*', allow: '/' }],
+      sitemap: 'https://firms.nestedobjects.com/sitemap.xml',
+    })
+  } finally {
+    if (prior === undefined) delete process.env.VERCEL_ENV
+    else process.env.VERCEL_ENV = prior
+  }
+})

@@ -9,6 +9,8 @@ const possibilities = [
   { icon: BookOpen, key: 'partnership', action: 'Discuss a partnership' },
 ] as const
 
+export const metadata = { alternates: { canonical: '/' } }
+
 export default function FirmsHomePage() {
   return (
     <main id="main-content">
