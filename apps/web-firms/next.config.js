@@ -6,6 +6,7 @@ const nextConfig = {
       { source: '/pricing', destination: '/#possibilities', permanent: false },
       { source: '/services', destination: '/partnerships', permanent: false },
       { source: '/contact', destination: '/partnerships', permanent: false },
+      { source: '/post-a-job', destination: '/partnerships', permanent: false },
       // Old bookmarks and cached redirects can still reach these paths.
       ...['/about', '/about-us', '/qualifications'].map(source => ({
         source, destination: members + '/about-us', permanent: false,
