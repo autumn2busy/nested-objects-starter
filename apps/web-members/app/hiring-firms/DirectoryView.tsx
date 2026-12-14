@@ -9,6 +9,7 @@ import { StarRating } from '@/components/ui/StarRating'
 import { US_STATES } from './constants'
 import { normalizeFirmWorkSetting } from '@/lib/firm-work-setting'
 import { normalizeFirmWebLink } from '@/lib/firm-web-link'
+import { FirmRecommendation } from '@/components/directory/FirmRecommendation'
 import {
   DirectoryAnalytics,
   DirectoryLoginLink,
@@ -94,6 +95,9 @@ export type Firm = {
   rating_count?: number | null
   verified_at?: string | null
   vendor_verified?: boolean | null
+  recommendation_status?: string | null
+  recommendation_note?: string | null
+  recommendation_reviewed_at?: string | null
   phone: string | null
   email: string | null
   address: string | null
@@ -436,6 +440,7 @@ function FirmCard({ firm, canTrack }: { firm: Firm; canTrack: boolean }) {
           </div>
           <div className="min-w-0 space-y-0.5 break-words">
             <h3 className="text-lg font-semibold leading-tight text-slate-900">{firm.name}</h3>
+            <FirmRecommendation status={firm.recommendation_status} note={firm.recommendation_note} reviewedAt={firm.recommendation_reviewed_at} compact />
             {firm.vendor_verified === true ? (
               <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
                 <BadgeCheck className="h-3.5 w-3.5" />

@@ -232,7 +232,9 @@ export function FirmDetailTabs({
                                     </div>
                                     <div className="flex-1 border-l border-border-subtle pl-4">
                                         <p className="text-sm text-text-secondary">
-                                            {firm.contractor_rating >= 4
+                                            {firm.recommendation_status === 'not_recommended'
+                                                ? 'Contractor ratings are shown separately from the Nested Objects recommendation. Nested Objects does not recommend this firm.'
+                                                : firm.contractor_rating >= 4
                                                 ? 'Highly rated by contractors. This firm has a strong reputation among field workers.'
                                                 : firm.contractor_rating >= 3
                                                     ? 'Moderately rated. Check recent reviews and ask other inspectors about current conditions.'

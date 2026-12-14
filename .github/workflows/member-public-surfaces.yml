@@ -8,6 +8,7 @@ on:
       - 'apps/agent-runtime/src/operations/active-campaign-free-journey.ts'
       - 'supabase/migrations/*contact_submissions*.sql'
       - 'supabase/migrations/*training_prerequisite_waivers*.sql'
+      - 'supabase/migrations/*firm_directory_evidence*.sql'
       - 'supabase/validation/*contact_receipt*.sql'
       - '.github/workflows/member-public-surfaces.yml'
 
@@ -37,7 +38,7 @@ jobs:
 
       - name: Verify directory field semantics and profile formatting
         working-directory: apps/web-members
-        run: node --test tests/firm-work-setting.test.mjs tests/firm-web-link.test.mjs tests/firm-data-quality-audit.test.mjs tests/directory-filter-access.test.mjs
+        run: node --test tests/firm-work-setting.test.mjs tests/firm-web-link.test.mjs tests/firm-data-quality-audit.test.mjs tests/directory-filter-access.test.mjs tests/firm-evidence.test.mjs tests/firm-evidence-migration.test.mjs
 
       - name: Verify signed login handoff and portal protection
         working-directory: apps/web-members

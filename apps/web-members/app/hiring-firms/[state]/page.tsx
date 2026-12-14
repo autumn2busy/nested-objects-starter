@@ -6,6 +6,7 @@ import { MapPin, ArrowRight, Users, DollarSign, Star, CheckCircle, Search, Shiel
 import { generatePageMetadata, SITE_URL, getBreadcrumbSchema, getFAQPageSchema } from '@/lib/seo'
 import { Breadcrumbs } from '@/components/Breadcrumbs'
 import { STATE_MAP, ALL_STATE_SLUGS, TOP_STATES } from '../state-data'
+import { FirmRecommendation } from '@/components/directory/FirmRecommendation'
 
 export const revalidate = 3600
 export const dynamicParams = false
@@ -51,6 +52,9 @@ type FirmPreview = {
     logo_url: string | null
     description: string | null
     services: string | null
+    recommendation_status?: string | null
+    recommendation_note?: string | null
+    recommendation_reviewed_at?: string | null
 }
 
 type StateFirmPreviewResponse = {
@@ -146,7 +150,7 @@ async function getFirmsByState(stateCode: string, stateLabel: string): Promise<S
         const params = new URLSearchParams()
         params.set(
             'select',
-            'id,slug,name,industry_focus,geographic_coverage,pay_min,pay_max,pay_type,contractor_rating,rating_count,logo_url,description,services'
+            'id,slug,name,industry_focus,geographic_coverage,pay_min,pay_max,pay_type,contractor_rating,rating_count,logo_url,description,services,recommendation_status,recommendation_note,recommendation_reviewed_at'
         )
         params.set('is_published', 'eq.true')
         params.set('order', 'contractor_rating.desc.nullslast,name.asc')
@@ -655,7 +659,7 @@ export default async function StateLandingPage({
                 <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
                     <div className="mb-6 flex items-center justify-between">
                         <h2 className="text-xl font-bold text-slate-900">
-                            Top firms in {stateInfo.label}
+                            Directory firms serving {stateInfo.label}
                         </h2>
                         {firms.length > 0 && (
                             <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
@@ -878,6 +882,8 @@ function FirmPreviewCard({ firm, state }: { firm: FirmPreview; state: string }) 
             {firm.description && (
                 <p className="mt-3 line-clamp-2 text-xs text-slate-600">{firm.description}</p>
             )}
+
+            <FirmRecommendation status={firm.recommendation_status} note={firm.recommendation_note} reviewedAt={firm.recommendation_reviewed_at} compact />
 
             <div className="mt-auto flex items-center justify-between gap-2 pt-4 text-xs">
                 {pay ? (

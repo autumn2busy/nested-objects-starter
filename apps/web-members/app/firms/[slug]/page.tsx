@@ -21,6 +21,9 @@ import { getCurrentUser } from '@/lib/auth-server'
 import { PAID_PLANS } from '@/lib/plan-config'
 import { normalizeFirmWorkSetting } from '@/lib/firm-work-setting'
 import { normalizeFirmWebLink } from '@/lib/firm-web-link'
+import { normalizeFirmEvidence, type FirmEvidenceData } from '@/lib/firm-evidence'
+import { FirmEvidence } from '@/components/directory/FirmEvidence'
+import { FirmRecommendation } from '@/components/directory/FirmRecommendation'
 
 /* Dev SSL fix */
 if (process.env.NODE_ENV === 'development') {
@@ -77,6 +80,10 @@ export type FirmRow = {
   is_published: boolean | null
   brand_primary: string | null
   brand_secondary: string | null
+  recommendation_status?: string | null
+  recommendation_note?: string | null
+  recommendation_reviewed_at?: string | null
+  directory_evidence?: FirmEvidenceData
 }
 
 /* ── Supabase helpers ──────────────────────────────────── */
@@ -92,17 +99,21 @@ function getSupabase() {
 const _getFirmBySlug = async (slug: string): Promise<FirmRow | null> => {
   const { data, error } = await getSupabase()
     .from('firms')
-    .select('*')
+    .select('id,name,slug,url,vendor_page_url,description,geographic_coverage,company_size,company_type,industry_focus,assignment_process,specializations,services,categories,pay_range,pay_min,pay_max,pay_type,compensation_structure,payment_frequency,job_volume,phone,email,address,rating,contractor_rating,logo_url,qualifications,required_technology,equipment_requirements,equipment_provision,training_provided,onboarding_process,bbb_status,industry_recognition,client_reviews,founded,source,social_links,recruiter_contact,latitude,longitude,vendor_verified,is_published,brand_primary,brand_secondary,recommendation_status,recommendation_note,recommendation_reviewed_at,directory_evidence')
     .eq('slug', slug)
     .eq('is_published', true)
     .maybeSingle()
   if (error) { console.error('Error loading firm by slug', error); return null }
-  return data ? { ...data, source: normalizeFirmWorkSetting(data.source) } as FirmRow : null
+  return data ? {
+    ...data,
+    source: normalizeFirmWorkSetting(data.source),
+    directory_evidence: normalizeFirmEvidence(data.directory_evidence),
+  } as FirmRow : null
 }
 
 const getFirmBySlugCached = unstable_cache(
   _getFirmBySlug,
-  ['firm-by-slug-display-v2'],
+  ['firm-by-slug-display-v3'],
   { tags: ['firms'] }
 )
 
@@ -111,6 +122,7 @@ const _getSimilarFirms = async (firmId: string): Promise<FirmRow[]> => {
     .from('firms')
     .select('id, name, slug, industry_focus, geographic_coverage, pay_min, pay_max, pay_type, logo_url, url, vendor_verified, contractor_rating')
     .eq('is_published', true)
+    .neq('recommendation_status', 'not_recommended')
     .neq('id', firmId)
     .limit(4)
   return (data || []) as FirmRow[]
@@ -118,7 +130,7 @@ const _getSimilarFirms = async (firmId: string): Promise<FirmRow[]> => {
 
 const getSimilarFirmsCached = unstable_cache(
   _getSimilarFirms,
-  ['similar-firms'],
+  ['similar-firms-recommendation-v2'],
   { tags: ['firms'] }
 )
 
@@ -183,7 +195,9 @@ function getFirmProfileFaqs(firm: FirmRow, categories: string[], pay: string | n
     },
     {
       question: `Who is ${firm.name} best suited for?`,
-      answer: `${firm.name} may fit contractors who want ${serviceText} work in ${coverageText}. Before applying, contractors should compare the firm's coverage, onboarding requirements, equipment expectations, and order volume against their schedule and travel radius.`,
+      answer: firm.recommendation_status === 'not_recommended'
+        ? `Nested Objects does not recommend ${firm.name}. This listing is retained for reference. Review the linked sources and compare other firms before considering work.`
+        : `${firm.name} may fit contractors who want ${serviceText} work in ${coverageText}. Before applying, contractors should compare the firm's coverage, onboarding requirements, equipment expectations, and order volume against their schedule and travel radius.`,
     },
     {
       question: `What should contractors verify before applying to ${firm.name}?`,
@@ -199,7 +213,9 @@ function getFirmFitSummary(firm: FirmRow, categories: string[]) {
   return [
     {
       label: 'Best fit',
-      value: `Contractors comparing ${workType} opportunities in ${coverage}.`,
+      value: firm.recommendation_status === 'not_recommended'
+        ? 'Not recommended by Nested Objects. Retained for reference and due diligence.'
+        : `Contractors comparing ${workType} opportunities in ${coverage}.`,
     },
     {
       label: 'Decision point',
@@ -233,7 +249,9 @@ function getFirmComparisonRows(firm: FirmRow, categories: string[], pay: string 
   return [
     {
       label: 'Best for',
-      value: `${categoryText} contractors who can serve ${coverage} and want a firm profile to compare before applying.`,
+      value: firm.recommendation_status === 'not_recommended'
+        ? 'Reference and due diligence. Nested Objects does not recommend this firm.'
+        : `${categoryText} contractors who can serve ${coverage} and want a firm profile to compare before applying.`,
     },
     {
       label: 'Compare against',
@@ -297,6 +315,14 @@ function getFirmTrustSignals(firm: FirmRow, websiteHref: string | null, vendorPa
 }
 
 function getFirmApplicationPlan(firm: FirmRow, categories: string[], pay: string | null) {
+  if (firm.recommendation_status === 'not_recommended') {
+    return [
+      { title: 'Review the recommendation', body: 'Nested Objects does not recommend this firm. Its listing is retained for reference.' },
+      { title: 'Read the source records', body: 'Review the dated case records, contractor feedback and contract sources. A case filing does not establish liability.' },
+      { title: 'Check payment terms', body: 'If independently considering work, obtain written payment terms and assess unresolved payment concerns first.' },
+      { title: 'Compare other firms', body: 'Use the directory to research alternatives and their current requirements.' },
+    ]
+  }
   const categoryText = categories.length > 0 ? categories.slice(0, 2).join(' or ') : firm.industry_focus || 'field-service'
   const coverage = firm.geographic_coverage || 'your target counties'
 
@@ -354,6 +380,7 @@ export default async function FirmDetailPage({ params }: { params: Promise<{ slu
 
   const firm = await getFirmBySlugCached(slug)
   if (!firm) notFound()
+  const isNotRecommended = firm.recommendation_status === 'not_recommended'
 
   const pay = formatPay(firm)
   const categories = parseCategories(firm.categories)
@@ -444,6 +471,9 @@ export default async function FirmDetailPage({ params }: { params: Promise<{ slu
                     </span>
                   )}
                 </div>
+                <div className="mt-3">
+                  <FirmRecommendation status={firm.recommendation_status} note={firm.recommendation_note} reviewedAt={firm.recommendation_reviewed_at} />
+                </div>
                 <p className="mt-1 text-sm text-text-muted">
                   {firm.industry_focus || 'Field services & inspections'}
                   {firm.company_type && <span> · {firm.company_type}</span>}
@@ -481,7 +511,7 @@ export default async function FirmDetailPage({ params }: { params: Promise<{ slu
                     rel={contactHref.startsWith('http') ? 'nofollow noopener noreferrer' : undefined}
                     className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-brand px-6 py-3 text-sm font-bold text-white shadow-brand-soft transition hover:bg-brand-copperDark hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 sm:w-auto"
                   >
-                    <FileText className="h-4 w-4" /> Apply / Contact
+                    <FileText className="h-4 w-4" /> {isNotRecommended ? 'Company contact for reference' : 'Apply / Contact'}
                   </a>
                 </AuthCTA>
               )}
@@ -529,6 +559,10 @@ export default async function FirmDetailPage({ params }: { params: Promise<{ slu
           </FirmGatedContent>
         )}
       </section>
+
+      <div id="firm-sources" className="mb-8 scroll-mt-24">
+        <FirmEvidence evidence={firm.directory_evidence} companyWebsite={firm.url} companyName={firm.name} />
+      </div>
 
       <section className="mb-8 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="max-w-3xl">
@@ -590,9 +624,9 @@ export default async function FirmDetailPage({ params }: { params: Promise<{ slu
         style={{ contentVisibility: 'auto', containIntrinsicSize: '520px' }}
       >
         <div className="max-w-3xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-copper">Application plan</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-copper">{isNotRecommended ? 'Due diligence' : 'Application plan'}</p>
           <h2 className="mt-2 text-xl font-bold sm:text-2xl">
-            A safer way to evaluate {firm.name} before you apply
+            {isNotRecommended ? `Review the record for ${firm.name}` : `A safer way to evaluate ${firm.name} before you apply`}
           </h2>
           <p className="mt-2 text-sm leading-6 text-slate-300">
             Do not treat any single firm profile as a final answer. Use this sequence to protect time, privacy, and route economics.
@@ -755,7 +789,9 @@ export default async function FirmDetailPage({ params }: { params: Promise<{ slu
             <div className="rounded-2xl border border-amber-200/60 bg-gradient-to-br from-amber-50 to-orange-50/30 p-5 shadow-sm">
               <p className="mb-1 text-xs font-bold uppercase tracking-wider text-amber-700">Pro tip for inspectors</p>
               <p className="text-sm leading-relaxed text-amber-900/80">
-                Save this firm, collect 3–5 you&apos;re excited about, then batch your applications Sunday night so you hit their queue before Monday&apos;s hiring rush.
+                {isNotRecommended
+                  ? 'Review the recommendation and linked records, then compare alternative firms. Keeping a company listed does not mean Nested Objects endorses it.'
+                  : 'Save several firms that fit your work, compare their requirements and payment terms, then organize your applications and follow-up dates.'}
               </p>
             </div>
 
