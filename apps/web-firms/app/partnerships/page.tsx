@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ArrowRight, ArrowUpRight, CheckCircle2 } from 'lucide-react'
 import { getInterest, inquiryInbox, services, type Interest } from '../../lib/firm-inquiry'
 import { offers } from '../../lib/firm-offers'
+import { intakeConfig } from '../../lib/firm-leads'
 import { InquiryBuilder } from './InquiryBuilder'
 
 export const metadata: Metadata = {
@@ -12,13 +13,14 @@ export const metadata: Metadata = {
 }
 
 export default function PartnershipsPage({ searchParams }: { searchParams?: { interest?: string | string[] } }) {
+  const intake = intakeConfig()
   const interest = getInterest(searchParams?.interest)
   const partner = interest === 'partnership'
   return (
     <main id="main-content" className="page-shell py-10 sm:py-16">
       <p className="eyebrow text-brand">Get started</p>
       <h1 className="section-title">What does your team need?</h1>
-      <p className="section-copy max-w-2xl">Choose a service and review your request. Send it from your email app or copy it into an existing conversation. No account needed.</p>
+      <p className="section-copy max-w-2xl">Choose a service and review your request. {intake ? 'Submit it here or use your email app.' : 'Send it from your email app or copy it into an existing conversation.'} No account needed.</p>
       <nav aria-label="Type of request" className="mt-7 grid gap-3 md:grid-cols-3">
         {(Object.keys(services) as Interest[]).map(key => {
           const current = interest === key
@@ -34,7 +36,7 @@ export default function PartnershipsPage({ searchParams }: { searchParams?: { in
         })}
       </nav>
       <div id="request" className="mt-8">
-        <InquiryBuilder key={interest} interest={interest} choices={offers[interest]}>
+        <InquiryBuilder key={interest} interest={interest} choices={offers[interest]} direct={Boolean(intake)} preview={intake?.preview}>
           <aside className="space-y-6">
             <div className="rounded-2xl bg-brand-light p-6 sm:p-8">
               <h2 className="text-xl font-bold">What happens after you send it?</h2>
