@@ -39,6 +39,7 @@ interface OutsetaPerson {
 
 interface OutsetaPlan {
   Uid: string;
+  PlanFamily?: { Uid?: string };
   Name: string;
   MonthlyRate?: number;
   AnnualRate?: number;
@@ -146,6 +147,19 @@ function getSupabaseAdmin(): SupabaseClient {
  */
 function isPersonPayload(payload: OutsetaWebhookPayload): payload is OutsetaPerson {
   return 'Email' in payload && typeof payload.Email === 'string';
+}
+
+// A firm purchase is not a member signup. Match the selected account, never
+// another account owned by the same person or a substring in a product name.
+const firmPlanIds = new Set(['wmjGbGQV', 'A93NbYQ0', 'B9lYgEW8', 'rQVag1m6']);
+
+function isFirmBillingEvent(payload: OutsetaWebhookPayload) {
+  const account = isPersonPayload(payload)
+    ? (payload.PersonAccount?.find(link => link.IsPrimary) || payload.PersonAccount?.[0])?.Account
+    : payload;
+  const current = account?.CurrentSubscription?.Plan;
+  const plan = current?.Uid || current?.PlanFamily?.Uid ? current : account?.LatestSubscription?.Plan;
+  return plan?.PlanFamily?.Uid === 'xmebPBQV' || (plan?.Uid && firmPlanIds.has(plan.Uid));
 }
 
 function subscriptionUidFromPayload(payload: OutsetaWebhookPayload) {
@@ -329,6 +343,10 @@ export async function POST(request: NextRequest) {
     const payload: OutsetaWebhookPayload = JSON.parse(bodyText);
     const payloadType = isPersonPayload(payload) ? 'Person' : 'Account';
     console.log(`[${requestId}] Payload type: ${payloadType}`);
+
+    if (isFirmBillingEvent(payload)) {
+      return NextResponse.json({ profileSynced: false, skipped: true, reason: 'firm_billing' });
+    }
 
     // Map to profile data
     let profileData = mapOutsetaToProfile(payload);

@@ -113,3 +113,48 @@ test('unknown lifecycle does not write ACTIVE recurring payment or replace exist
   assert.equal(requests.some(r=>r.url.includes('search=status-')), false)
   assert.equal(requests.some(r=>r.url.endsWith('/contactLists')), false) // Membership never supplies marketing opt-in.
 })
+
+test('verified firm billing never invokes member storage, conversion or marketing', async () => {
+  let memberCalls = 0
+  const unexpected = () => { memberCalls++; throw new Error('Member path reached') }
+  const route = load('../app/api/webhooks/outseta/route.ts', {
+    'next/server': { NextResponse: { json: (body, options) => ({body, status: options?.status ?? 200}) } },
+    '@supabase/supabase-js': { createClient: unexpected },
+    crypto: { default: { randomUUID: () => 'test-request' } },
+    '@/lib/security': { verifyOutsetaSignature: value => value === 'fixture-signed' },
+    '@/lib/outseta-plan-billing': { mapOutsetaPlanTier: unexpected },
+    '@/lib/outseta-billing-stage': mapping,
+    '@/lib/conversion-events': { recordConversionEvent: unexpected },
+    '@/lib/free-journey-operation-producer': { emitFreeJourneySourceEvent: unexpected },
+    '@/lib/free-to-pro-lifecycle': { buildPaidLifecycleDecision: unexpected },
+    '@/lib/active-campaign-deep-data': { syncFullProfileDeepData: unexpected },
+    '@/lib/ac-event-tracking': {},
+  }, { process: { env: { NODE_ENV:'production', OUTSETA_WEBHOOK_SECRET:'fixture' } } })
+  const post = (payload, signature = 'fixture-signed') => route.POST({
+    text: async () => JSON.stringify(payload), headers: { get: () => signature }
+  })
+  const member = { Uid:'personal', CurrentSubscription:{Plan:{Uid:'rQVqlLm6',Name:'Pro'}} }
+  const person = { Uid:'test-person', Email:'test@example.test' }
+  for (const plan of ['wmjGbGQV','A93NbYQ0','B9lYgEW8','rQVag1m6'].map(Uid => ({Uid})).concat([{PlanFamily:{Uid:'xmebPBQV'}}])) {
+    for (const key of ['CurrentSubscription','LatestSubscription']) {
+      const account = { Uid:'firm-account', [key]:{Plan:plan}, PersonAccount:[{IsPrimary:true, Person:person}] }
+      const linked = {...person, PersonAccount:[{Account:member}, {Account:account,IsPrimary:true}]}
+      for (const payload of [account,linked]) {
+        const response = await post(payload)
+        assert.equal(response.status,200)
+        assert.equal(response.body.reason,'firm_billing')
+        assert.equal(response.body.profileSynced,false)
+      }
+      assert.equal((await post(account,'wrong')).status,401)
+    }
+  }
+  assert.equal(memberCalls,0)
+  // The stop fixture throws on entry to member mapping. A secondary firm
+  // or an old firm plan must never suppress a current inspector subscription.
+  const firm = {Uid:'firm-account',CurrentSubscription:{Plan:{Uid:'A93NbYQ0'}}}
+  for (const account of [member,{...member,LatestSubscription:firm.CurrentSubscription}]) {
+    const before = memberCalls
+    await post({...person,PersonAccount:[{Account:firm},{Account:account,IsPrimary:true}]})
+    assert.equal(memberCalls,before + 1)
+  }
+})
