@@ -83,6 +83,7 @@ test('preparing and reviewing a request stays in the page until the firm acts', 
   const code = read('app/partnerships/InquiryBuilder.tsx')
   assert.doesNotMatch(code, /localStorage|sessionStorage|sendBeacon|action=|dangerouslySetInnerHTML|window\.open\(/)
   assert.equal((code.match(/fetch\(/g) ?? []).length, 1)
+  assert.match(code, /credentials: 'same-origin'/)
   assert.match(code, /if \(!direct \|\| !review \|\| !body \|\| received \|\| pending\.current\) return/)
   assert.match(code, /type="button" disabled=\{saving\}[^>]*onClick=\{submitRequest\}/)
   assert.doesNotMatch(renderInquiry('listing'), /Work email for our reply|Submit request/)

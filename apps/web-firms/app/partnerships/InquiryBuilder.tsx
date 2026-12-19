@@ -51,7 +51,7 @@ export function InquiryBuilder({ interest, choices, children, direct, preview }:
       if (receipt.current?.snapshot !== snapshot) receipt.current = { id: crypto.randomUUID(), snapshot }
       const result = await fetch('/api/firm-inquiries', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...lead, id: receipt.current.id }), credentials: 'omit',
+        body: JSON.stringify({ ...lead, id: receipt.current.id }), credentials: 'same-origin',
         signal: AbortSignal.timeout(12000), redirect: 'error',
       })
       if (result.status === 201 && (await result.json()).received === true) {
