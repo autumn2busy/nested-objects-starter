@@ -55,7 +55,7 @@ function content(tree) {
 const { InspectorStartGuide } = load('../components/onboarding/inspector-start-guide.tsx')
 const guideImport = { InspectorStartGuide }
 
-function createHarness(relativePath, exportName, initialAuth = {}) {
+function createHarness(relativePath, exportName, initialAuth = {}, navigation = {}) {
   const hooks = []
   const sideEffects = { requests: [], statusReads: [], signupCompleted: [], analytics: [], sdkReads: 0, logins: 0, timers: [] }
   let auth = { isLoading: false, isAuthenticated: false, ...initialAuth }
@@ -112,7 +112,9 @@ function createHarness(relativePath, exportName, initialAuth = {}) {
     '@/lib/ac-events': { trackSignupCompleted: plan => sideEffects.signupCompleted.push(plan) },
     '@/lib/plan-config': { PLAN_UIDS: { FREE: 'L9nbKV9Z' } },
   }, {
+    document: navigation.document,
     window: {
+      location: navigation.location,
       Outseta: { getUser() { sideEffects.sdkReads += 1; return { FullName: 'Synthetic Inspector', Email: 'synthetic@example.invalid' } } },
       gtag: (...args) => sideEffects.analytics.push(args),
       setTimeout: (callback, delay) => { sideEffects.timers.push({ callback, delay }); return sideEffects.timers.length },
@@ -235,6 +237,41 @@ test('onboarding guide can hide and reopen without completion, persistence, or m
   assert.doesNotMatch(content(harness.tree), /Mark all as done|Saving\.\.\./)
   const source = readFileSync(new URL('../components/onboarding/onboarding-widget.tsx', import.meta.url), 'utf8')
   assert.doesNotMatch(source, /completeOnboardingAction|localStorage|sessionStorage|\bfetch\s*\(/)
+})
+
+test('only signed-in Free members get a voluntary email link without sign-up tracking or enrollment', async () => {
+  const free = { isAuthenticated: true, planUid: 'L9nbKV9Z' }
+  for (const auth of [
+    { ...free, isLoading: true }, { ...free, isAuthenticated: false },
+    { ...free, planUid: null }, { ...free, planUid: 'rQVqlLm6' }, { ...free, planUid: 'EWBk3dmr' }, free,
+  ]) {
+    const widget = createHarness('../components/onboarding/onboarding-widget.tsx', 'OnboardingWidget', auth)
+    widget.render()
+    await widget.settle()
+    const links = nodes(widget.tree, node => node.type === 'a' && node.props.href?.startsWith('/welcome'))
+    assert.equal(links.length, auth === free ? 1 : 0)
+    assert.deepEqual(widget.sideEffects.requests, [])
+    if (auth !== free) continue
+    assert.equal(links[0].props.prefetch, false)
+    assert.equal(links[0].props.href, '/welcome#lifecycle-email-heading')
+    const scrolled = []
+    const welcome = createHarness('../app/welcome/WelcomeActivation.tsx', 'WelcomeActivation', { isLoading: true }, {
+      location: new URL(links[0].props.href, 'https://example.invalid'),
+      document: { getElementById: id => ({ scrollIntoView: () => scrolled.push(id) }) },
+    })
+    welcome.render({ isNewUser: false })
+    await welcome.settle()
+    assert.deepEqual(scrolled, [])
+    welcome.setAuth({ ...free, isLoading: false })
+    welcome.render()
+    await welcome.settle()
+    assert.deepEqual(scrolled, ['lifecycle-email-heading'])
+    assert.equal(nodes(welcome.tree, node => node.props.id === 'lifecycle-email-heading').length, 1)
+    assert.equal(welcome.sideEffects.statusReads.length, 1)
+    assert.deepEqual(welcome.sideEffects.requests, [])
+    assert.deepEqual(welcome.sideEffects.signupCompleted, [])
+    assert.deepEqual(welcome.sideEffects.analytics, [])
+  }
 })
 
 test('welcome waits for auth without announcing an active account or firing signup effects', async () => {

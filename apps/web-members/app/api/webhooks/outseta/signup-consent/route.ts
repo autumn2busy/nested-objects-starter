@@ -8,28 +8,48 @@ import { emitFreeJourneySourceEvent } from '@/lib/free-journey-operation-produce
 export const dynamic = 'force-dynamic'
 const MAX_BODY_BYTES = 64 * 1024
 
+// Emit only fixed outcome labels. Never log headers, identities, payloads or raw errors.
+const outcomeLabels = new Set([
+  'signature_configuration_unavailable', 'invalid_signature', 'payload_too_large', 'invalid_json',
+  'registration_bundle_required', 'not_requested', 'affirmative_boolean_required', 'plan_unavailable',
+  'outside_free_onboarding_scope', 'identity_unavailable', 'non_demo_registration_unavailable',
+  'registration_identity_binding_conflict', 'immutable_creation_chronology_unavailable',
+  'not_a_fresh_registration', 'persistence_unverified', 'producer_disabled',
+  'producer_review_scope_withheld', 'routing_unverified',
+])
+
+function logOutcome(recorded: boolean, code: string) {
+  const label = outcomeLabels.has(code) ? code : 'other'
+  console.info('signup-consent', recorded ? 'recorded' : 'not_recorded', label)
+}
+
+function unrecorded(reason: string, status: number) {
+  logOutcome(false, reason)
+  return NextResponse.json({ recorded: false, reason }, { status })
+}
+
 // Configure only the native Sign Up Callback here after signing and payload
 // acceptance. General Outseta notifications keep their existing endpoint.
 export async function POST(request: Request) {
   const secret = process.env.OUTSETA_WEBHOOK_SECRET
-  if (!secret) return NextResponse.json({ recorded: false, reason: 'signature_configuration_unavailable' }, { status: 503 })
+  if (!secret) return unrecorded('signature_configuration_unavailable', 503)
   if (Number(request.headers.get('content-length') || 0) > MAX_BODY_BYTES) {
-    return NextResponse.json({ recorded: false, reason: 'payload_too_large' }, { status: 413 })
+    return unrecorded('payload_too_large', 413)
   }
   const body = await request.text()
   if (new TextEncoder().encode(body).byteLength > MAX_BODY_BYTES) {
-    return NextResponse.json({ recorded: false, reason: 'payload_too_large' }, { status: 413 })
+    return unrecorded('payload_too_large', 413)
   }
   if (!verifyOutsetaSignature(request.headers.get('x-hub-signature-256'), body, secret)) {
-    return NextResponse.json({ recorded: false, reason: 'invalid_signature' }, { status: 401 })
+    return unrecorded('invalid_signature', 401)
   }
   let payload: unknown
   try { payload = JSON.parse(body) } catch {
-    return NextResponse.json({ recorded: false, reason: 'invalid_json' }, { status: 400 })
+    return unrecorded('invalid_json', 400)
   }
   const decision = evaluateSignupConsent(payload, PLAN_UIDS.FREE)
   if (decision.status !== 'accepted') {
-    return NextResponse.json({ recorded: false, reason: decision.reason }, { status: decision.status === 'ignored' ? 200 : 422 })
+    return unrecorded(decision.reason, decision.status === 'ignored' ? 200 : 422)
   }
   if (process.env.VERCEL_ENV === 'preview' && process.env.INTELLIGENCE_OS_ADMIN_ENABLED === 'true') {
     return new Response(null, { status: 204 })
@@ -38,7 +58,7 @@ export async function POST(request: Request) {
     await persistSignupConsent(createServiceRoleClient(), decision.receipt)
   } catch {
     // Never log the raw callback or member details. Require exact ledger readback.
-    return NextResponse.json({ recorded: false, reason: 'persistence_unverified' }, { status: 503 })
+    return unrecorded('persistence_unverified', 503)
   }
   try {
     const routing = await emitFreeJourneySourceEvent({
@@ -46,11 +66,13 @@ export async function POST(request: Request) {
       outsetaPersonUid: decision.receipt.memberUid,
       subscriptionUid: decision.receipt.eventData.lifecycleCycleId,
     })
+    logOutcome(true, routing.code)
     return NextResponse.json({ recorded: true, activeCampaignTracked: false, routing: {
       status: routing.status, code: routing.code, recoveryRequired: routing.recoveryRequired, automaticRetry: false,
     } })
   } catch {
     // Routing uncertainty never erases a successfully verified request receipt.
+    logOutcome(true, 'routing_unverified')
     return NextResponse.json({ recorded: true, activeCampaignTracked: false, routing: {
       status: 'failed', code: 'routing_unverified', recoveryRequired: true, automaticRetry: false,
     } })

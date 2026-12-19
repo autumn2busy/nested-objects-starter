@@ -1,4 +1,5 @@
 import 'server-only'
+import { createHash } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { authorizeFirm } from './access'
 import { OUTSETA_ISSUER, verifyFirmJwt } from './token'
@@ -45,10 +46,17 @@ export async function verifyFirmToken(token: string) {
   const identity = authorizeFirm(claims, account)
   return { identity, expiresAt: claims.exp! }
 }
-export async function firmSession() {
+export async function firmProfileSession() {
   const token = (await cookies()).get(FIRM_SESSION_COOKIE)?.value
   if (!token) throw new FirmProfileError(401, 'Please sign in to your firm account.')
-  return (await verifyFirmToken(token)).identity
+  const { identity } = await verifyFirmToken(token)
+  // Two firms can have the same revision, including zero. An old tab must
+  // never submit its draft under a different browser session.
+  const editContext = createHash('sha256').update('firm-profile-edit:v1:').update(token).digest('base64url')
+  return { identity, editContext }
+}
+export async function firmSession() {
+  return (await firmProfileSession()).identity
 }
 type ProfileResult = { profile: FirmProfile | null; canEdit: boolean }
 async function rpc(name: string, identity: VerifiedFirmIdentity, extra: Record<string, unknown> = {}): Promise<ProfileResult> {
@@ -69,7 +77,12 @@ async function rpc(name: string, identity: VerifiedFirmIdentity, extra: Record<s
   }
   const result = await response.json()
   if (!result || typeof result.canEdit !== 'boolean' || !('profile' in result)) throw new FirmProfileError(503, 'Firm profile storage returned an invalid response.')
-  return result
+  return { profile: result.profile, canEdit: identity.isPrimary && result.canEdit }
 }
 export const readFirmProfile = (identity: VerifiedFirmIdentity) => rpc('read_firm_customer_profile',identity)
+export async function readCurrentFirmProfile() {
+  const { identity, editContext } = await firmProfileSession()
+  const { profile, canEdit } = await readFirmProfile(identity)
+  return { profile, canEdit, editContext: canEdit ? editContext : null }
+}
 export const saveFirmProfile = (identity: VerifiedFirmIdentity, profile: FirmProfileInput, revision: number) => rpc('save_firm_customer_profile',identity,{ p_profile: profile, p_expected_revision: revision })

@@ -22,7 +22,8 @@ const {FirmProfileError}=await import(contracts)
 const server=data(`import {FirmProfileError} from ${JSON.stringify(contracts)};
 export const FIRM_SESSION_COOKIE="__Host-no_firm_session",FIRM_STATE_COOKIE="__Host-no_firm_login";
 export const firmsOrigin=()=>"https://firm.example.test"; export const requireEnabled=()=>{};
-export async function firmSession(){ const s=globalThis.__firmProfileRouteFixture;s.calls++;if(s.error)throw s.error; return s.identity}
+export async function firmProfileSession(){ const s=globalThis.__firmProfileRouteFixture;s.calls++;if(s.error)throw s.error; return { identity:s.identity, editContext:'fixture-context' }}
+export async function readCurrentFirmProfile(){ const {identity}=await firmProfileSession();return readFirmProfile(identity) }
 export async function readFirmProfile(){ const s=globalThis.__firmProfileRouteFixture;if(s.error)throw s.error;return {profile:s.saved,canEdit:true}}
 export async function saveFirmProfile(identity,profile,revision){ const s=globalThis.__firmProfileRouteFixture;s.saved={identity,profile,revision};return {profile:{...profile,revision:revision+1},canEdit:true}}
 export async function verifyFirmToken(token){const s=globalThis.__firmProfileRouteFixture;s.calls++;if(s.error)throw s.error; if(token!=="fixture-token")throw new FirmProfileError(401,"Invalid");return {identity:s.identity,expiresAt:Math.floor(Date.now()/1000)+1200}}
@@ -32,7 +33,7 @@ const start=await import(compile('app/auth/start/route.ts'))
 const callback=await import(compile('app/auth/callback/route.ts'))
 const logout=await import(compile('app/auth/logout/route.ts'))
 const profile={legalName:'Fixture',displayName:'Fixture',website:'',address:'',primaryContactName:'Fixture',primaryContactEmail:'fixture@example.test',serviceZips:['30301'],inspectionTypes:[],requirements:''}
-const put=(body,origin='https://firm.example.test')=>new NextRequest('https://firm.example.test/api/firm-profile',{method:'PUT',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)})
+const put=(body,origin='https://firm.example.test')=>new NextRequest('https://firm.example.test/api/firm-profile',{method:'PUT',headers:{origin,'content-type':'application/json','x-firm-edit-context':'fixture-context'},body:JSON.stringify(body)})
 test('privacy headers cover only firm login, private profile/workspace, auth and profile API',async()=>{
   const config=createRequire(import.meta.url)('../next.config.js')
   const routes=await config.headers()

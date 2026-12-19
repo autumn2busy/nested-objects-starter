@@ -25,6 +25,8 @@ function load(relativePath, imports = {}, globals = {}) {
       if (name === 'react') return React
       if (name === 'react/jsx-runtime') return jsxRuntime
       if (name === 'lucide-react') return require('lucide-react')
+      if (name === '@/lib/firm-web-link') return load('../lib/firm-web-link.ts')
+      if (name === '@/lib/firm-work-setting') return load('../lib/firm-work-setting.ts')
       if (name in imports) return imports[name]
       throw new Error(`Unexpected import in ${relativePath}: ${name}`)
     },
@@ -34,6 +36,12 @@ function load(relativePath, imports = {}, globals = {}) {
 
 const nextLink = { default: ({ children, ...props }) => React.createElement('a', props, children) }
 const utils = load('../lib/utils.ts')
+const firmEvidence = load('../lib/firm-evidence.ts', {
+  './firm-web-link': load('../lib/firm-web-link.ts'),
+})
+const firmRecommendation = load('../components/directory/FirmRecommendation.tsx', {
+  '@/lib/firm-evidence': firmEvidence,
+})
 const uiImports = { '@/lib/utils': utils }
 const actions = load('../app/hiring-firms/DirectoryActions.tsx', {
   'next/link': nextLink,
@@ -48,6 +56,7 @@ const directory = load('../app/hiring-firms/DirectoryView.tsx', {
   '@/components/ui/input': load('../components/ui/input.tsx', uiImports),
   '@/components/ui/select': load('../components/ui/select.tsx', uiImports),
   '@/components/ui/StarRating': load('../components/ui/StarRating.tsx'),
+  '@/components/directory/FirmRecommendation': firmRecommendation,
   './constants': load('../app/hiring-firms/constants.ts'),
   './DirectoryActions': actions,
 })
@@ -303,3 +312,87 @@ for (const scenario of scenarios.slice(2)) {
     for (const [name, value] of Object.entries(filters)) assert.equal(destination.searchParams.get(name), value)
   })
 }
+
+// A provenance note must never become customer-facing work-setting copy.
+test('published research notes do not leak into actual paid directory cards', () => {
+  const scenario = scenarios.find(item => item.name === 'Pro')
+  const marker = 'Official-site research 2026-10-12. Website: https://research.invalid Scope: no application submitted'
+  const props = { ...propsFor(scenario), initialFirms: [{ ...firms[0], source: marker }] }
+  const html = renderToStaticMarkup(React.createElement(directory.DirectoryView, props))
+  assert.doesNotMatch(html, /Official-site research|research\.invalid|no application submitted/)
+  assert.match(plain(html), /Work setting not specified/)
+})
+
+test('a research timestamp alone never labels a directory card vendor verified', () => {
+  const scenario = scenarios.find(item => item.name === 'Pro')
+  const props = { ...propsFor(scenario), initialFirms: [{ ...firms[0], verified_at: '2026-11-14T00:00:00Z', vendor_verified: false }] }
+  const unverified = renderToStaticMarkup(React.createElement(directory.DirectoryView, props))
+  assert.doesNotMatch(unverified, /<span>Vendor verified<\/span>/)
+  assert.match(unverified, /Directory Listed/)
+  const verified = renderToStaticMarkup(React.createElement(directory.DirectoryView, { ...props, initialFirms: [{ ...props.initialFirms[0], vendor_verified: true }] }))
+  assert.match(verified, /<span>Vendor verified<\/span>/)
+})
+
+test('a paid firm card shows the owner recommendation without replacing its rating or vendor status', () => {
+  const scenario = scenarios.find(item => item.name === 'Pro')
+  const firm = Object.freeze({
+    ...firms[0], contractor_rating: 4.8, vendor_verified: false,
+    recommendation_status: 'not_recommended',
+    recommendation_note: 'Owner editorial decision. Listed for reference.',
+    recommendation_reviewed_at: '2026-12-14T17:42:18.123456+00:00',
+  })
+  const html = renderToStaticMarkup(React.createElement(directory.DirectoryView, {
+    ...propsFor(scenario), initialFirms: [firm],
+  }))
+  const article = html.match(/<article\b[^>]*>[\s\S]*?<\/article>/)?.[0]
+  assert.ok(article)
+  assert.equal([...article.matchAll(/Not recommended by Nested Objects/g)].length, 1)
+  assert.doesNotMatch(article, /aria-label="Nested Objects editorial recommendation"/,
+    'The visible recommendation status must remain available to accessible link naming')
+  assert.match(article, /aria-label="Rated 4\.8 out of 5 stars"/)
+  assert.match(article, /Directory Listed/)
+  assert.doesNotMatch(article, /<span>Vendor verified<\/span>/)
+  assert.ok(!article.includes(firm.recommendation_note), 'Compact cards keep the full editorial note on the profile')
+  assert.doesNotMatch(article, /Recommendation reviewed|Invalid Date/)
+  assert.match(article, /href="\/firms\/fixture-1"/)
+  assert.equal(firm.contractor_rating, 4.8)
+  assert.equal(firm.vendor_verified, false)
+  assert.equal(firm.recommendation_reviewed_at, '2026-12-14T17:42:18.123456+00:00')
+})
+
+// Emulate exact PostgREST source equality: OR aliases include Remote; an AND rejects it.
+test('the actual paid server query ORs work-setting aliases and excludes matching research prose', async () => {
+  const candidates = [
+    { ...firms[0], source: 'Remote' },
+    { ...firms[1], source: 'Field + Remote' },
+    { ...firms[2], source: 'Research/cleanup: Remote application endpoint' },
+  ]
+  const constants = load('../app/hiring-firms/constants.ts')
+  const page = load('../app/hiring-firms/page.tsx', {
+    'next/link': nextLink, './DirectoryView': directory,
+    '@/lib/seo': { generatePageMetadata: value => value, getFAQPageSchema: value => value },
+    './constants': constants,
+    './state-data': load('../app/hiring-firms/state-data.ts', { './constants': constants }),
+    '@/lib/testimonials': { TESTIMONIALS: [], getAverageRating: () => 0 },
+    '@/lib/auth-server': { getCurrentUser: async () => ({ 'outseta:planUid': 'rQVqlLm6' }) },
+    '@/lib/plan-config': load('../lib/plan-config.ts'),
+  }, {
+    process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://fixture.example', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'synthetic' } },
+    async fetch(url) {
+      const query = new URL(url).searchParams.get('and')
+      const isOr = query.startsWith('(or(') && query.endsWith('))')
+      const terms = query.slice(isOr ? 4 : 1, isOr ? -2 : -1).split(',')
+      assert.ok(terms.every(term => term.startsWith('source.eq.')))
+      const rows = candidates.filter(firm => isOr
+        ? terms.some(term => firm.source === term.slice('source.eq.'.length))
+        : terms.every(term => firm.source === term.slice('source.eq.'.length)))
+      return { ok: true, headers: { get: name => name === 'content-range' ? '0-0/' + rows.length : null }, json: async () => rows }
+    },
+  })
+  const tree = await page.default({ searchParams: Promise.resolve({ source: 'Remote/Desk' }) })
+  const view = findElement(tree, node => node.type === directory.DirectoryView)
+  assert.equal(view.props.totalCount, 1)
+  assert.equal(view.props.initialFirms.length, 1)
+  assert.equal(view.props.initialFirms[0].id, candidates[0].id)
+  assert.equal(view.props.initialFirms[0].source, 'Remote / Desk')
+})

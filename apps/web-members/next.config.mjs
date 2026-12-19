@@ -45,6 +45,7 @@ const nextConfig = {
   },
   async redirects() {
     return [
+      { source: '/pricing', destination: '/membership-pricing', permanent: true },
       // Recover old curriculum links without redirecting /training/ media files.
       { source: '/training', destination: '/challenges', permanent: true },
       {

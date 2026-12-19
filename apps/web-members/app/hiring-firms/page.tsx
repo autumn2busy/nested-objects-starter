@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { normalizeFirmWorkSetting, firmWorkSettingFilter } from '@/lib/firm-work-setting'
 import { DirectoryView } from './DirectoryView'
 import type { DirectoryAccess, DirectoryFilters, Firm } from './DirectoryView'
 import { generatePageMetadata, getFAQPageSchema } from '@/lib/seo'
@@ -7,7 +8,7 @@ import { US_STATES } from './constants'
 import { ALL_STATE_SLUGS, STATE_MAP, TOP_STATES } from './state-data'
 import { TESTIMONIALS, getAverageRating } from '@/lib/testimonials'
 import { getCurrentUser } from '@/lib/auth-server'
-import { PLAN_UIDS } from '@/lib/plan-config'
+import { PAID_PLANS } from '@/lib/plan-config'
 
 export const metadata: Metadata = generatePageMetadata({
   title: 'Field Inspection Companies Hiring | Firm Directory',
@@ -189,8 +190,7 @@ function buildIndustryOrFilter(industry: string) {
 
 function buildSourceOrFilter(source: string) {
   if (!source || source === 'ALL') return null
-  const q = sanitizeFilterValue(source)
-  return `source.ilike.*${q}*`
+  return firmWorkSettingFilter(source)
 }
 
 function sanitizeFreePreviewFirms(firms: Firm[]) {
@@ -250,6 +250,10 @@ async function getFirms(
         'contractor_rating',
         'rating_count',
         'verified_at',
+        'vendor_verified',
+        'recommendation_status',
+        'recommendation_note',
+        'recommendation_reviewed_at',
         'phone',
         'email',
         'address',
@@ -296,7 +300,7 @@ async function getFirms(
     if (stateFilterValue) andFilters.push(`or(${stateFilterValue})`)
     if (searchFilter) andFilters.push(`or(${searchFilter})`)
     if (industryFilter) andFilters.push(industryFilter)
-    if (sourceFilter) andFilters.push(sourceFilter)
+    if (sourceFilter) andFilters.push(`or(${sourceFilter})`)
 
     // NOTE: pay_min/pay_max are stored as TEXT in the database, so PostgREST
     // does lexicographic comparison (e.g. "25" > "100"). We must filter
@@ -330,7 +334,7 @@ async function getFirms(
     const countFromHeader = contentRange
       ? Number.parseInt(contentRange.split('/')[1] ?? '', 10)
       : Number.NaN
-    let firms = (await res.json()) as Firm[]
+    let firms = ((await res.json()) as Firm[]).map(firm => ({ ...firm, source: normalizeFirmWorkSetting(firm.source) }))
 
     // Apply pay range filter client-side (numeric comparison)
     if (payMinFilter && !isNaN(payMinFilter) && payMinFilter > 0) {
@@ -603,8 +607,9 @@ export default async function DirectoryPage({ searchParams }: DirectoryPageProps
   const user = await getCurrentUser()
   const planUid = user?.['outseta:planUid'] ?? null
   const isGuest = !user
-  const isFree = planUid === PLAN_UIDS.FREE
-  const isRestricted = isGuest || isFree
+  const hasFullDirectoryAccess = Boolean(planUid && PAID_PLANS.includes(planUid))
+  const isFree = Boolean(user) && !hasFullDirectoryAccess
+  const isRestricted = !hasFullDirectoryAccess
 
   const page = isRestricted ? DEFAULT_PAGE : parsePositiveInt(params?.page, DEFAULT_PAGE)
   const limit = isRestricted
@@ -628,7 +633,7 @@ export default async function DirectoryPage({ searchParams }: DirectoryPageProps
     pay,
     sort,
   )
-  const directoryFirms = isGuest ? [] : isFree ? sanitizeFreePreviewFirms(firms) : firms
+  const directoryFirms = isGuest ? [] : isRestricted ? sanitizeFreePreviewFirms(firms) : firms
   const stateIndex = getStateIndex()
   const filters: DirectoryFilters = {
     state: stateFilter,

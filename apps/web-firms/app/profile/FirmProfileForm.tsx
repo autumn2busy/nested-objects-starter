@@ -2,7 +2,8 @@
 import { useState, type FormEvent } from 'react'
 import type { FirmProfile, FirmProfileInput } from '@/lib/firm-profile/contracts'
 const empty: FirmProfileInput = { legalName:'',displayName:'',website:'',address:'',primaryContactName:'',primaryContactEmail:'',serviceZips:[],inspectionTypes:[],requirements:'' }
-export default function FirmProfileForm({ initial, canEdit }: { initial:FirmProfile|null; canEdit:boolean }) {
+export default function FirmProfileForm({ initial, editContext }: { initial: FirmProfile | null; editContext: string | null }) {
+  const canEdit = !!editContext
   const [profile,setProfile] = useState(initial)
   const [draft,setDraft] = useState<FirmProfileInput>(initial ? Object.fromEntries(Object.keys(empty).map(key => [key,initial[key as keyof FirmProfileInput]])) as FirmProfileInput : empty)
   const [zips,setZips] = useState(initial?.serviceZips.join(', ') || '')
@@ -13,10 +14,10 @@ export default function FirmProfileForm({ initial, canEdit }: { initial:FirmProf
   const set = (field:keyof FirmProfileInput,value:string) => setDraft(previous=>({...previous,[field]:value}))
   async function submit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving || !canEdit) return
+    if (saving || !editContext) return
     setSaving(true); setNotice(''); setFailed(false)
     try {
-      const response = await fetch('/api/firm-profile',{ method:'PUT', headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:profile?.revision || 0,profile:{...draft,serviceZips:zips.split(/[\s,;]+/).filter(Boolean),inspectionTypes:types.split(',').map(value=>value.trim()).filter(Boolean)}}) })
+      const response = await fetch('/api/firm-profile',{ method:'PUT', headers:{'Content-Type':'application/json','X-Firm-Edit-Context':editContext},body:JSON.stringify({revision:profile?.revision || 0,profile:{...draft,serviceZips:zips.split(/[\s,;]+/).filter(Boolean),inspectionTypes:types.split(',').map(value=>value.trim()).filter(Boolean)}}) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'Your profile could not be saved.')
       setProfile(result.profile)
