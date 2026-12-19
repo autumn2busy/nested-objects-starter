@@ -5,18 +5,21 @@ import { createRequire } from 'node:module'
 import { compileFunction } from 'node:vm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
+import * as icons from 'lucide-react'
 
 const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 // Render the actual routes with the app's React, Link and icon dependencies.
 // Keep the TypeScript loader local to these tests instead of installing a global hook.
 function load(path, imports = {}) {
+  // Use the package's ESM entry, as the app does, within this CommonJS test loader.
+  const dependencies = { 'lucide-react': icons, ...imports }
   const js = ts.transpileModule(read(path), {
     fileName: path,
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText
   const exports = {}
   const require = createRequire(import.meta.url)
-  compileFunction(js, ['exports', 'require'], { filename: path })(exports, id => imports[id] ?? require(id))
+  compileFunction(js, ['exports', 'require'], { filename: path })(exports, id => dependencies[id] ?? require(id))
   return exports
 }
 const inquiry = load('lib/firm-inquiry.ts')
@@ -28,7 +31,7 @@ const Home = load('app/page.tsx', { '../lib/firm-inquiry': inquiry, '../lib/firm
 const Inquiries = load('app/partnerships/page.tsx', {
   '../../lib/firm-inquiry': inquiry, '../../lib/firm-offers': catalog, './InquiryBuilder': builder,
 }).default
-const renderInquiry = interest => renderToStaticMarkup(Inquiries({ searchParams: { interest } }))
+const renderInquiry = async interest => renderToStaticMarkup(await Inquiries({ searchParams: Promise.resolve({ interest }) }))
 const details = {
   company: 'Sample & Co.', scope: 'Inspections and preservation',
   area: 'Sample County, PA', route: 'https://example.test/apply?role=crew&region=NE',
@@ -98,14 +101,14 @@ test('contact, services and the former posting flow reach the partner entry poin
   assert.doesNotMatch(home, /guaranteed placement|2,400\+|Post Your First Job Free/)
 })
 
-test('the homepage and every inquiry route present the same three entry points', () => {
+test('the homepage and every inquiry route present the same three entry points', async () => {
   const home = renderToStaticMarkup(Home())
   const paths = { listing: 'List Your Company', coverage: 'Recruit Field Professionals', partnership: 'Partner With Us' }
   assert.equal((home.match(/<article\b/g) ?? []).length, 3)
   for (const [key, label] of Object.entries(paths)) {
     assert.ok(home.includes('href="/partnerships?interest=' + key + '"'))
     assert.ok(home.includes(label))
-    const page = renderInquiry(key)
+    const page = await renderInquiry(key)
     assert.equal((page.match(/aria-current="page"/g) ?? []).length, 1)
     assert.ok(page.includes('href="/partnerships?interest=' + key + '#request"'))
     for (const title of Object.values(paths)) assert.ok(page.includes(title))
@@ -113,8 +116,8 @@ test('the homepage and every inquiry route present the same three entry points',
   }
 })
 
-test('listing defaults to free, distinguishes featured visibility and offers no active sourcing', () => {
-  const page = renderInquiry('listing')
+test('listing defaults to free, distinguishes featured visibility and offers no active sourcing', async () => {
+  const page = await renderInquiry('listing')
   assert.match(page, /Free/)
   assert.match(page, /\$99\/month/)
   assert.match(page, /labeled Featured in relevant results/)
@@ -125,8 +128,8 @@ test('listing defaults to free, distinguishes featured visibility and offers no 
   assert.doesNotMatch(page, /\$499|\$2,000/)
 })
 
-test('recruiting separates campaign, recurring service and new coverage without preselecting a paid option', () => {
-  const page = renderInquiry('coverage')
+test('recruiting separates campaign, recurring service and new coverage without preselecting a paid option', async () => {
+  const page = await renderInquiry('coverage')
   assert.doesNotMatch(page, /checked=""|\$99/)
   assert.equal((page.match(/type="radio"/g) ?? []).length, 3)
   for (const text of ['$499 one-time', '$499/month', '$2,000 per pilot', 'Your team screens applicants',
@@ -150,8 +153,8 @@ test('each service keeps its own scope and price in the reviewed text and email 
   }
 })
 
-test('partnerships never inherit listing or recruiting prices, even with a stale paid selection', () => {
-  const page = renderInquiry('partnership')
+test('partnerships never inherit listing or recruiting prices, even with a stale paid selection', async () => {
+  const page = await renderInquiry('partnership')
   assert.doesNotMatch(page, /\$\d|type="radio"|monthly report|\brenewal\b/i)
   assert.match(page, /terms privately/)
   for (const stale of [...offers.listing, ...offers.coverage]) {
