@@ -455,3 +455,145 @@ test('rejected signed registration shapes reveal only fixed structural labels, n
   await invalid.post({ Data: bundle() }, { signature:'invalid' })
   assert.deepEqual(invalid.outcomes, [['signup-consent','not_recorded','invalid_signature']])
 })
+
+// Synthetic replica of the signed Account registration structure observed in
+// delivery history. No person data, real identifiers or provider secrets.
+function nativeAccount() {
+  const { Account, Person, Subscription } = bundle()
+  const cycle = { ...Subscription, StartDate: new Date(Date.parse(created) - 725).toISOString() }
+  delete cycle.Account
+  return {
+    ...Account,
+    PrimaryContact: clone(Person),
+    PersonAccount: [{ ...Account.PersonAccount[0], Uid: 'SyntheticLink', Person: clone(Person) }],
+    Subscriptions: [clone(cycle)],
+    CurrentSubscription: clone(cycle),
+    LatestSubscription: clone(cycle),
+  }
+}
+
+test('signed account signup records once, reads back the correct cycle and never routes a message', async () => {
+  const h = callbackHarness({ routingError: true })
+  const account = nativeAccount()
+  const first = await h.post(account)
+  account.PersonAccount[0].AccountUid = account.Uid
+  account.PersonAccount[0].PersonUid = account.PrimaryContact.Uid
+  account.CurrentSubscription.PlanUid = account.Subscriptions[0].Plan.Uid
+  const retry = await h.post(account)
+  assert.equal(first.status, 200)
+  assert.equal(retry.status, 200)
+  assert.deepEqual(await first.json(), {
+    recorded: true, activeCampaignTracked: false, confirmationRequired: true,
+    routing: { status: 'withheld', code: 'account_request_only', recoveryRequired: false, automaticRetry: false },
+  })
+  assert.equal(h.stored.size, 1)
+  assert.equal(h.calls.reads.length, 2)
+  assert.equal(h.calls.journeys.length, 0)
+  assert.deepEqual(h.outcomes, Array(2).fill(['signup-consent', 'recorded', 'account_request_only']))
+  const [saved] = h.stored.values()
+  assert.equal(saved.client_event_id, receipt().clientEventId)
+  assert.equal(saved.member_email, null)
+  assert.equal(saved.occurred_at, created)
+  assert.equal(saved.event_data.registrationOccurredAt, created)
+  assert.equal(saved.event_data.outsetaAccountUid, account.Uid)
+  assert.equal(saved.event_data.lifecycleCycleId, account.CurrentSubscription.Uid)
+  const status = statusHarness({ rows: [saved] })
+  assert.deepEqual(await (await status.get()).json(), {
+    status: 'recorded', recorded: true, source: 'signup', confirmationRequired: true,
+  })
+  assert.equal(status.calls.journeys.length, 0)
+
+  const runtime = load('../../agent-runtime/src/sensors/free-journey-consent-receipt.ts', {
+    'node:crypto': { createHash }, zod: { z },
+  })
+  const parsed = runtime.freeJourneyConsentSourceRowSchema.parse({
+    ...saved, id: '31800000-0000-4000-8000-000000000002',
+  })
+  assert.equal(runtime.isCurrentCycleConsentReceipt({
+    clientEventId: parsed.client_event_id, memberUid: parsed.member_uid, eventName: parsed.event_name,
+    occurredAt: parsed.occurred_at, eventData: parsed.event_data,
+  }, {
+    outsetaPersonUid: account.PrimaryContact.Uid, outsetaAccountUid: account.Uid,
+    subscriptionUid: account.CurrentSubscription.Uid, memberSince: created,
+    cycleStartedAt: account.CurrentSubscription.StartDate, observedAt: new Date(now).toISOString(), now: new Date(now).toISOString(),
+  }), true)
+})
+
+test('native unchecked, absent, null and paid choices do not produce a request', async () => {
+  for (const value of [false, undefined, null, 'paid']) {
+    const h = callbackHarness()
+    const a = nativeAccount()
+    if (value === 'paid') {
+      for (const view of [a.Subscriptions[0], a.CurrentSubscription, a.LatestSubscription]) view.Plan.Uid = 'AnotherPlan'
+    } else {
+      a.PrimaryContact.NoLifecycleEmailRequested = a.PersonAccount[0].Person.NoLifecycleEmailRequested = value
+    }
+    const response = await h.post(a)
+    assert.equal(response.status, 200)
+    assert.equal((await response.json()).recorded, false)
+    assert.equal(h.calls.clients, 0)
+    assert.equal(h.calls.journeys.length, 0)
+  }
+})
+
+test('native account consent fails closed on mixed identities, choices, dates and cycles', async () => {
+  for (const mutate of [
+    a => { a.PrimaryContact.NoLifecycleEmailRequested = false },
+    a => { delete a.PersonAccount[0].Person.NoLifecycleEmailRequested },
+    a => { a.PrimaryContact.NoLifecycleEmailRequested = a.PersonAccount[0].Person.NoLifecycleEmailRequested = 'true' },
+    a => { a.PrimaryContact.Uid = 'Other' },
+    a => { a.PersonAccount[0].IsPrimary = false },
+    a => { a.PersonAccount[0].PersonUid = 'Other' },
+    a => { a.PersonAccount[0].AccountUid = 'Other' },
+    a => { a.CurrentSubscription.AccountUid = 'Other' },
+    a => { a.LatestSubscription.PlanUid = 'Other' },
+    a => { a.Subscriptions[0].PlanUid = 'Other' },
+    a => { a.SubscriptionUid = 'Other' },
+    a => { a.PersonAccount[0].Account = { Uid: 'Other' } },
+    a => { a.PersonAccount.push(clone(a.PersonAccount[0])) },
+    a => { a.Subscriptions.push(clone(a.Subscriptions[0])) },
+    a => { a.CurrentSubscription.Account = { Uid: 'Other' } },
+    a => { a.CurrentSubscription.Plan.Uid = 'Other' },
+    a => { a.LatestSubscription.Uid = 'Other' },
+    a => { a.Subscriptions[0].Account = { Uid: 'Other' } },
+    a => { a.Uid = '' },
+    a => { a.IsDemo = true },
+    a => { delete a.CurrentSubscription },
+    a => { delete a.PrimaryContact },
+    a => { delete a.Subscriptions[0].Plan },
+    a => { a.PrimaryContact.Created = started },
+    a => { a.LatestSubscription.StartDate = started },
+    a => { a.PersonAccount[0].Updated = started },
+    a => { a.PersonAccount[0].Person.Updated = a.PrimaryContact.Updated = started },
+    a => { a.Created = a.Updated = new Date(now - 600_000).toISOString() },
+    a => { Object.assign(a, bundle()) },
+  ]) {
+    const h = callbackHarness()
+    const a = nativeAccount()
+    mutate(a)
+    assert.equal((await h.post(a)).status, 422, String(mutate))
+    assert.equal(h.calls.clients, 0)
+    assert.equal(h.calls.journeys.length, 0)
+  }
+})
+
+test('native retries cannot backfill old registrations or bypass verification of the saved record', async () => {
+  const a = nativeAccount()
+  assert.equal(consent.evaluateSignupConsent(a, free, now + 86_400_000).status, 'withheld')
+  const unsigned = callbackHarness()
+  assert.equal((await unsigned.post(a, { signature: 'invalid' })).status, 401)
+  assert.equal(unsigned.calls.clients, 0)
+  for (const enabled of ['true', 'false', undefined]) {
+    const preview = callbackHarness({ environment: { VERCEL_ENV: 'preview', INTELLIGENCE_OS_ADMIN_ENABLED: enabled } })
+    assert.equal((await preview.post(a)).status, 204)
+    assert.equal(preview.calls.clients, 0)
+    assert.equal(preview.calls.journeys.length, 0)
+  }
+  for (const opts of [{ noPersistence: true }, { writeError: {} }, { readError: {} }, { rows: [row()] }]) {
+    const h = callbackHarness(opts)
+    const response = await h.post(a)
+    assert.equal(response.status, 503)
+    assert.equal((await response.json()).recorded, false)
+    assert.equal(h.calls.journeys.length, 0)
+  }
+})
