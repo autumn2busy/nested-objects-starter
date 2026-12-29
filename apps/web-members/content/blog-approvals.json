@@ -1,3 +1,18 @@
 {
-  "approvals": {}
+  "approvals": {
+    "what-is-a-field-inspection": {
+      "status": "approved",
+      "approvedBy": "Nested Objects Editorial Automation",
+      "approvedAt": "2026-12-22T14:16:23Z",
+      "updatedAt": "2026-12-22",
+      "notes": "Autonomous editorial approval under Autumn's standing December 16, 2026 website publication authorization. Primary sources and public claims checked December 22, 2026. No per-article human review was claimed."
+    },
+    "how-much-do-field-inspectors-make": {
+      "status": "approved",
+      "approvedBy": "Nested Objects Editorial Automation",
+      "approvedAt": "2026-12-22T14:16:23Z",
+      "updatedAt": "2026-12-22",
+      "notes": "Autonomous editorial approval under Autumn's standing December 16, 2026 website publication authorization. Pay examples, tax references, and public claims checked December 22, 2026. No per-article human review was claimed."
+    }
+  }
 }

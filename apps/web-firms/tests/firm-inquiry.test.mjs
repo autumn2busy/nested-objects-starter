@@ -30,6 +30,7 @@ const builder = load('app/partnerships/InquiryBuilder.tsx', { '../../lib/firm-in
 const Home = load('app/page.tsx', { '../lib/firm-inquiry': inquiry, '../lib/firm-offers': catalog }).default
 const Inquiries = load('app/partnerships/page.tsx', {
   '../../lib/firm-inquiry': inquiry, '../../lib/firm-offers': catalog, './InquiryBuilder': builder,
+  '../../lib/firm-leads': { intakeConfig: () => null },
 }).default
 const renderInquiry = async interest => renderToStaticMarkup(await Inquiries({ searchParams: Promise.resolve({ interest }) }))
 const details = {
@@ -81,9 +82,14 @@ test('malformed, oversized and contact-like input never changes the message dest
   assert.ok(emailDraft('coverage', '📝'))
 })
 
-test('preparing and reviewing a request stays in the page until the firm acts', () => {
+test('preparing and reviewing a request stays in the page until the firm acts', async () => {
   const code = read('app/partnerships/InquiryBuilder.tsx')
-  assert.doesNotMatch(code, /fetch\(|localStorage|sessionStorage|sendBeacon|action=|dangerouslySetInnerHTML|window\.open\(/)
+  assert.doesNotMatch(code, /localStorage|sessionStorage|sendBeacon|action=|dangerouslySetInnerHTML|window\.open\(/)
+  assert.equal((code.match(/fetch\(/g) ?? []).length, 1)
+  assert.match(code, /credentials: 'same-origin'/)
+  assert.match(code, /if \(!direct \|\| !review \|\| !body \|\| received \|\| pending\.current\) return/)
+  assert.match(code, /type="button" disabled=\{saving\}[^>]*onClick=\{submitRequest\}/)
+  assert.doesNotMatch(await renderInquiry('listing'), /Work email for our reply|Submit request/)
   assert.match(code, /event\.preventDefault\(\)/)
   assert.match(code, /onClick=\{\(\) => window\.location\.assign\(uri\)\}/)
   assert.match(code, /navigator\.clipboard\.writeText\(body\)/)

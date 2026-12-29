@@ -12,7 +12,7 @@ export const FIRM_STATE_COOKIE = '__Host-no_firm_login'
 const issuer = OUTSETA_ISSUER
 export function firmsOrigin(): string {
   const origin = appOrigin()
-  if (!origin) throw new FirmProfileError(503, 'Firm workspace configuration is unavailable.')
+  if (!origin) throw new FirmProfileError(503, 'Firm workspace setup is not finished. Please contact Nested Objects.')
   return origin
 }
 export function requireEnabled() {
