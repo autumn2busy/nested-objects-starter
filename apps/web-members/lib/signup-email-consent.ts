@@ -32,7 +32,7 @@ export type SignupConsentInput = {
   occurredAt: string
   eventData: SignupConsentMetadata
 }
-type Decision = { status: 'accepted'; receipt: SignupConsentInput }
+type Decision = { status: 'accepted'; shape: Registration['shape']; receipt: SignupConsentInput }
   | { status: 'ignored' | 'withheld'; reason: string }
 export type ConsentRequestStatus = {
   status: 'recorded' | 'not_recorded' | 'unavailable'
@@ -67,11 +67,69 @@ export function consentRequestId(version: 'v1' | 'signup-v1', personUid: string,
   return `${SIGNUP_CONSENT_EVENT}:${version}:${digest}`
 }
 
+type Registration = {
+  shape: 'bundle' | 'account'
+  account: JsonObject
+  person: JsonObject
+  subscription: JsonObject
+}
+
+const conflict = { status: 'withheld', reason: 'registration_identity_binding_conflict' } as const
+const incomplete = { status: 'withheld', reason: 'registration_bundle_required' } as const
+
+// Only the dedicated, authenticated Sign Up Callback may use this adapter.
+// Outseta embeds the primary person and subscription under the signed root
+// account and omits the circular Account references on these child rows.
+function registration(payload: unknown): Registration | typeof conflict | typeof incomplete {
+  const body = object(payload)
+  if (!body) return incomplete
+  if ('Person' in body || 'Account' in body || 'Subscription' in body) {
+    const person = object(body.Person), account = object(body.Account), subscription = object(body.Subscription)
+    if (!person || !account || !subscription) return incomplete
+    if ('PersonAccount' in body || 'Subscriptions' in body || 'PrimaryContact' in body) return conflict
+    return { shape: 'bundle', person, account, subscription }
+  }
+
+  const contact = object(body.PrimaryContact)
+  const current = object(body.CurrentSubscription), latest = object(body.LatestSubscription)
+  if (!contact || !current || !latest || !Array.isArray(body.PersonAccount)
+    || !Array.isArray(body.Subscriptions)) return incomplete
+  if (body.PersonAccount.length !== 1 || body.Subscriptions.length !== 1) return conflict
+
+  const link = object(body.PersonAccount[0])
+  const person = object(link?.Person), subscription = object(body.Subscriptions[0])
+  if (link?.IsPrimary !== true || !person || !subscription || !identifier(body.Uid)
+    || !identifier(person.Uid) || contact.Uid !== person.Uid
+    || !identifier(subscription.Uid) || !identifier(object(subscription.Plan)?.Uid)) return conflict
+  // A scalar key is optional, but must not contradict the signed relationship.
+  const planUid = object(subscription.Plan)?.Uid
+  for (const child of [body, link, person, contact, subscription, current, latest]) {
+    if (child.AccountUid != null && child.AccountUid !== body.Uid) return conflict
+    if (child.PersonUid != null && child.PersonUid !== person.Uid) return conflict
+    if (child.PlanUid != null && child.PlanUid !== planUid) return conflict
+    if (child.SubscriptionUid != null && child.SubscriptionUid !== subscription.Uid) return conflict
+  }
+  for (const child of [link, subscription, current, latest]) {
+    if (child.Account != null && object(child.Account)?.Uid !== body.Uid) return conflict
+  }
+  for (const view of [current, latest]) {
+    if (view.Uid !== subscription.Uid || object(view.Plan)?.Uid !== planUid) return conflict
+    for (const key of ['Created', 'Updated', 'StartDate']) {
+      if (timestamp(view[key]) !== timestamp(subscription[key])) return conflict
+    }
+  }
+  for (const key of ['Created', 'Updated']) {
+    if (timestamp(contact[key]) !== timestamp(person[key])) return conflict
+  }
+  if (contact[SIGNUP_CONSENT_PROPERTY] !== person[SIGNUP_CONSENT_PROPERTY]) return conflict
+  return { shape: 'account', account: body, person, subscription }
+}
+
 /** Called only after authenticating the exact raw signup callback body. */
 export function evaluateSignupConsent(payload: unknown, freePlanUid: string, now = Date.now()): Decision {
-  const body = object(payload)
-  const person = object(body?.Person), account = object(body?.Account), subscription = object(body?.Subscription)
-  if (!person || !account || !subscription) return { status: 'withheld', reason: 'registration_bundle_required' }
+  const input = registration(payload)
+  if ('status' in input) return input
+  const { person, account, subscription, shape } = input
   const choice = person[SIGNUP_CONSENT_PROPERTY]
   if (choice === false || choice === null || choice === undefined) return { status: 'ignored', reason: 'not_requested' }
   if (choice !== true) return { status: 'withheld', reason: 'affirmative_boolean_required' }
@@ -87,7 +145,7 @@ export function evaluateSignupConsent(payload: unknown, freePlanUid: string, now
   const primary = Array.isArray(account.PersonAccount)
     ? account.PersonAccount.map(object).filter(link => link?.IsPrimary === true) : []
   if (primary.length !== 1 || object(primary[0]?.Person)?.Uid !== person.Uid
-    || object(subscription.Account)?.Uid !== account.Uid) {
+    || (shape === 'bundle' && object(subscription.Account)?.Uid !== account.Uid)) {
     return { status: 'withheld', reason: 'registration_identity_binding_conflict' }
   }
   const current = object(account.CurrentSubscription), latest = object(account.LatestSubscription)
@@ -108,7 +166,7 @@ export function evaluateSignupConsent(payload: unknown, freePlanUid: string, now
     return { status: 'withheld', reason: 'not_a_fresh_registration' }
   }
   const occurredAt = new Date(completed).toISOString()
-  return { status: 'accepted', receipt: {
+  return { status: 'accepted', shape, receipt: {
     eventName: SIGNUP_CONSENT_EVENT,
     clientEventId: consentRequestId('signup-v1', person.Uid, subscription.Uid),
     memberUid: person.Uid, occurredAt,

@@ -15,7 +15,7 @@ const outcomeLabels = new Set([
   'outside_free_onboarding_scope', 'identity_unavailable', 'non_demo_registration_unavailable',
   'registration_identity_binding_conflict', 'immutable_creation_chronology_unavailable',
   'not_a_fresh_registration', 'persistence_unverified', 'producer_disabled',
-  'producer_review_scope_withheld', 'routing_unverified',
+  'producer_review_scope_withheld', 'routing_unverified', 'account_request_only',
 ])
 
 function logOutcome(recorded: boolean, code: string) {
@@ -69,7 +69,9 @@ export async function POST(request: Request) {
     if (decision.reason === 'registration_bundle_required') logMissingBundleShape(payload)
     return unrecorded(decision.reason, decision.status === 'ignored' ? 200 : 422)
   }
-  if (process.env.VERCEL_ENV === 'preview' && process.env.INTELLIGENCE_OS_ADMIN_ENABLED === 'true') {
+  // Preview can validate the new signed format but must never persist it to a shared database.
+  if (process.env.VERCEL_ENV === 'preview'
+    && (decision.shape === 'account' || process.env.INTELLIGENCE_OS_ADMIN_ENABLED === 'true')) {
     return new Response(null, { status: 204 })
   }
   try {
@@ -77,6 +79,13 @@ export async function POST(request: Request) {
   } catch {
     // Never log the raw callback or member details. Require exact ledger readback.
     return unrecorded('persistence_unverified', 503)
+  }
+  // This release records the previously rejected native format only. A
+  // saved choice does not authorize subscription, email or journey execution.
+  if (decision.shape === 'account') {
+    logOutcome(true, 'account_request_only')
+    return NextResponse.json({ recorded: true, activeCampaignTracked: false, confirmationRequired: true,
+      routing: { status: 'withheld', code: 'account_request_only', recoveryRequired: false, automaticRetry: false } })
   }
   try {
     const routing = await emitFreeJourneySourceEvent({
