@@ -15,6 +15,10 @@ function statusLabel(status: BlogPost['status']) {
 export function BlogPostArticle({ post, mode }: BlogPostArticleProps) {
     const category = BLOG_CATEGORIES[post.category]
     const isPreview = mode === 'preview'
+    const isAutomatedEditorialReview = post.review.approvedBy === 'Nested Objects Editorial Automation'
+    const reviewChecklist = isAutomatedEditorialReview
+        ? post.review.checklist.filter((item) => item !== 'Human reviewed for accuracy and claim risk')
+        : post.review.checklist
 
     return (
         <main className="min-h-screen bg-brand-sand text-slate-950">
@@ -114,7 +118,7 @@ export function BlogPostArticle({ post, mode }: BlogPostArticleProps) {
                     <aside className="space-y-5 lg:sticky lg:top-8 lg:self-start">
                         <div className="rounded-2xl border border-brand/20 bg-white p-5 shadow-sm">
                             <p className="text-xs font-bold uppercase tracking-widest text-brand">
-                                {isPreview ? 'Review Status' : 'Human Review'}
+                                {isPreview ? 'Review Status' : isAutomatedEditorialReview ? 'Editorial Review' : 'Human Review'}
                             </p>
                             <p className="mt-2 text-sm font-semibold text-slate-950">
                                 {post.review.approvedAt
@@ -124,10 +128,12 @@ export function BlogPostArticle({ post, mode }: BlogPostArticleProps) {
                             <p className="mt-1 text-xs leading-5 text-slate-500">
                                 {isPreview
                                     ? 'Use this preview to check the article before changing it to approved.'
-                                    : 'This owned article passed the Nested Objects editorial checklist before publication.'}
+                                    : isAutomatedEditorialReview
+                                        ? 'Published after automated editorial checks under the site owner’s standing authorization.'
+                                        : 'This owned article passed the Nested Objects editorial checklist before publication.'}
                             </p>
                             <ul className="mt-4 space-y-2">
-                                {post.review.checklist.slice(0, 3).map((item) => (
+                                {reviewChecklist.slice(0, 3).map((item) => (
                                     <li key={item} className="flex gap-2 text-xs leading-5 text-slate-600">
                                         <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />
                                         <span>{item}</span>
