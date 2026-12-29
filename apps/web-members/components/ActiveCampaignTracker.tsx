@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useAuth } from '@/components/auth-provider'
-import { identifyVisitor } from '@/lib/ac-events'
+import { identifyVisitor, linkPendingSignup } from '@/lib/ac-events'
 import { captureAttribution } from '@/lib/attribution'
 
 /**
@@ -15,40 +15,52 @@ import { captureAttribution } from '@/lib/attribution'
  */
 export function ActiveCampaignTracker() {
     const { user, isAuthenticated } = useAuth()
-    const identifiedRef = useRef(false)
+    const identifiedRef = useRef<string | null>(null)
 
     // Capture UTM parameters on every page load
     useEffect(() => {
         captureAttribution()
     }, [])
 
-    // Identify user to AC when they log in
+    // Authentication, the registration webhook and the anonymous event can
+    // arrive in any order. This is independent of the marketing script.
     useEffect(() => {
-        if (isAuthenticated && user?.email && !identifiedRef.current) {
-            let attempts = 0
-            const maxAttempts = 12
-
-            const identifyWhenReady = () => {
-                attempts += 1
-
-                if (typeof window !== 'undefined' && window.vgo) {
-                    identifyVisitor(user.email!)
-                    identifiedRef.current = true
-                    return
-                }
-
-                if (attempts < maxAttempts) {
-                    window.setTimeout(identifyWhenReady, 500)
-                }
+        if (!isAuthenticated) return
+        let disposed = false
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const attempt = async (remaining: number) => {
+            const result = await linkPendingSignup()
+            if (!disposed && remaining && result === 'retry') {
+                timer = setTimeout(() => void attempt(remaining - 1), remaining === 2 ? 2000 : 8000)
             }
-
-            identifyWhenReady()
         }
-
-        // Reset when user logs out
-        if (!isAuthenticated) {
-            identifiedRef.current = false
+        void attempt(2)
+        return () => {
+            disposed = true
+            if (timer) clearTimeout(timer)
         }
+    }, [isAuthenticated, user?.sub])
+
+    // Cancel outstanding retries when a different account takes over the tab.
+    useEffect(() => {
+        const email = user?.email
+        if (!isAuthenticated || !email) {
+            identifiedRef.current = null
+            return
+        }
+        if (identifiedRef.current === email) return
+        let attempts = 0
+        let timer: number | undefined
+        const identifyWhenReady = () => {
+            if (window.vgo) {
+                identifyVisitor(email)
+                identifiedRef.current = email
+            } else if (++attempts < 12) {
+                timer = window.setTimeout(identifyWhenReady, 500)
+            }
+        }
+        identifyWhenReady()
+        return () => { if (timer !== undefined) window.clearTimeout(timer) }
     }, [isAuthenticated, user?.email])
 
     // This component renders nothing

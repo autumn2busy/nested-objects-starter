@@ -77,7 +77,9 @@ function browserClientEventId(value: unknown) {
   const identifier = validIdentifier(value)
   if (!identifier) return null
   if (
-    identifier.startsWith(INCOME_SCENARIO_COMPLETION_ID_PREFIX)
+    identifier.startsWith('signup-link:')
+    || identifier.startsWith('outseta-signup:')
+    || identifier.startsWith(INCOME_SCENARIO_COMPLETION_ID_PREFIX)
     || identifier.startsWith(LIFECYCLE_EMAIL_CONSENT_ID_PREFIX)
   ) return null
   return identifier
@@ -246,7 +248,7 @@ export async function POST(request: Request) {
         memberEmail,
         planUid,
         planName,
-        eventData,
+        eventData: body.event === 'signup_started' ? { ...eventData, signupLinkRequired: true } : eventData,
         occurredAt: typeof body.occurredAt === 'string' ? body.occurredAt : null,
       })
       recorded = true
@@ -258,10 +260,13 @@ export async function POST(request: Request) {
 
     let activeCampaignTracked = false
     if (memberEmail && body.event !== 'checkout_handoff' && !isVerificationTraffic(eventData)) {
+      // The referral category stays in the first-party conversion report.
+      const marketingData = { ...eventData }
+      delete marketingData.first_referrer
       activeCampaignTracked = await trackACServerEvent({
         email: memberEmail,
         event: body.event,
-        eventData: JSON.stringify(eventData),
+        eventData: JSON.stringify(marketingData),
       })
     }
 

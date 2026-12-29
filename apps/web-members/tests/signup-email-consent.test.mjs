@@ -432,3 +432,26 @@ test('status is scoped to the current cycle and never establishes email confirma
   assert.equal(result.recorded, false)
   assert.equal(result.confirmationRequired, true)
 })
+
+test('rejected signed registration shapes reveal only fixed structural labels, never permission or customer data', async () => {
+  for (const [payload, labels] of [
+    [{ Person: { Uid: 'private' }, Account: null, privateKey: 'sensitive' }, ['other','object','invalid','missing']],
+    [{ Data: bundle() }, ['wrapped','missing','missing','missing']],
+    [{ PersonAccount: [{}] }, ['relationships','missing','missing','missing']],
+    [{ person: {}, account: {}, subscription: {} }, ['lowercase','missing','missing','missing']],
+    [[bundle()], ['not_object','missing','missing','missing']],
+  ]) {
+    const h = callbackHarness()
+    const [shape, person, account, subscription] = labels
+    assert.equal((await h.post(payload)).status, 422)
+    assert.deepEqual(h.outcomes, [
+      ['signup-consent-shape',shape,'person',person,'account',account,'subscription',subscription],
+      ['signup-consent','not_recorded','registration_bundle_required'],
+    ])
+    assert.equal(h.calls.clients, 0)
+    assert.equal(h.calls.journeys.length, 0)
+  }
+  const invalid = callbackHarness()
+  await invalid.post({ Data: bundle() }, { signature:'invalid' })
+  assert.deepEqual(invalid.outcomes, [['signup-consent','not_recorded','invalid_signature']])
+})

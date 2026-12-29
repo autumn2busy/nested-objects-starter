@@ -522,7 +522,7 @@ test('signup start retries reuse one client key and retain one stored intent', a
   assert.deepEqual(harness.calls.writes[0], harness.calls.writes[1])
   assert.equal(storedRows.size, 1)
   assert.equal(storedRows.get(payload.clientEventId)?.event_name, 'signup_started')
-  assert.deepEqual(storedRows.get(payload.clientEventId)?.event_data, payload.eventData)
+  assert.deepEqual(storedRows.get(payload.clientEventId)?.event_data, { ...payload.eventData, signupLinkRequired: true })
 })
 
 test('signup start storage failure returns 202 without claiming a recorded anonymous intent', async () => {
@@ -693,5 +693,14 @@ test('marked pricing verification persists privately without any ActiveCampaign 
     assert.equal(h.storedRows.size, 1)
     assert.equal(h.calls.campaigns.length, 0)
     assert.equal(h.calls.journeys.length, 0)
+  }
+})
+
+test('browser requests cannot impersonate a signup link or occupy either reserved receipt ID', async () => {
+  const h = createHarness()
+  assert.equal((await h.post({ event: 'signup_attribution_linked' })).status, 400)
+  for (const key of ['outseta-signup:one', 'signup-link:one']) {
+    await h.post({ clientEventId: key })
+    assert.equal(h.calls.writes.at(-1).row.client_event_id, null)
   }
 })

@@ -1,4 +1,5 @@
 import { Metadata } from 'next'
+import { HostedSignupLink } from '@/components/FreeSignupCta'
 import { generatePageMetadata } from '@/lib/seo'
 
 // Highly optimized metadata targeting exact match keywords
@@ -229,12 +230,12 @@ export default async function FieldInspectionCompaniesPage() {
                                         <p className="text-slate-600 mb-8 font-medium leading-relaxed">
                                             Create a free account for three sample firm listings. Choose the $199 Directory Pass for 12 months of full directory access without automatic renewal, or Pro at $49/month for the directory, training and core tools.
                                         </p>
-                                        <a
-                                            href="https://nested-objects.outseta.com/auth?widgetMode=register&planUid=L9nbKV9Z&skipPlanOptions=true"
+                                        <HostedSignupLink
+                                            placement="company_guide"
                                             className="inline-flex w-full items-center justify-center rounded-lg bg-emerald-500 px-6 py-4 text-base font-bold text-white shadow hover:bg-emerald-400 transition-colors"
                                         >
                                             Create Free Account
-                                        </a>
+                                        </HostedSignupLink>
                                         <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-slate-400">Takes less than 30 seconds</p>
                                     </div>
                                 </div>

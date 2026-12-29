@@ -9,6 +9,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Gate } from '@/components/Gate'
+import { HostedSignupLink } from '@/components/FreeSignupCta'
 import { Select } from '@/components/ui/select'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -133,12 +134,13 @@ function JobBoardFallback() {
                             >
                                 Log in securely
                             </button>
-                            <a
+                            <HostedSignupLink
+                                placement="jobs"
                                 href={REGISTER_URL}
                                 className="inline-flex items-center justify-center rounded-full border border-brand-steel/60 bg-white px-4 py-2.5 text-sm font-semibold text-brand-dark transition hover:border-brand-copper hover:text-brand-copper focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-copper"
                             >
                                 Create vendor account
-                            </a>
+                            </HostedSignupLink>
                         </>
                     ) : (
                         <Link

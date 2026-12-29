@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/components/auth-provider'
+import { trackSignupStarted } from '@/lib/ac-events'
 import { PLAN_UIDS } from '@/lib/plan-config'
 import Link from 'next/link'
 import {
@@ -60,6 +61,7 @@ export function WelcomeBackView() {
   }, [token])
 
   const claimAccount = async () => {
+    try { trackSignupStarted('Founders') } catch { /* Tracking must not interrupt an invited signup. */ }
     if (token) { fetch('/api/founders-token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }).catch(() => {}) }
     if (typeof window !== 'undefined' && window.Outseta?.auth?.open) {
       window.Outseta.auth.open({ widgetMode: 'register', planUid: PLAN_UIDS.FOUNDERS, planPaymentTerm: 'year', skipPlanOptions: true })

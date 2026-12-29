@@ -12,16 +12,16 @@ const jsxRuntime = require('react/jsx-runtime')
 const placements = ['home_hero', 'home_mobile', 'home_starter', 'home_final']
 const freeSignupUrl = 'https://nested-objects.outseta.com/auth?widgetMode=register&planUid=L9nbKV9Z&skipPlanOptions=true'
 
-// Execute actual CTA, homepage, hero, and plan-identifier source. Auth and the
-// existing intent tracker are synthetic; no browser, SDK, storage, or network
-// globals are provided, so no account or marketing changes can happen here.
-function load(relativePath, imports = {}) {
+// Run actual signup components with synthetic auth, tracking and provider
+// adapters. The isolated runtime has no browser storage or network access.
+function load(relativePath, imports = {}, globals = {}) {
   const source = readFileSync(new URL(relativePath, import.meta.url), 'utf8')
   const code = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText
   const exports = {}
   vm.runInNewContext(code, {
+    ...globals,
     exports,
     require(name) {
       if (name === 'react/jsx-runtime') return jsxRuntime
@@ -112,6 +112,80 @@ function assertNativeNavigation(event) {
   assert.equal(event.preventDefaultCalls, 0)
   assert.equal(event.propagationStops, 0)
 }
+
+test('the company guide and jobs gate record anonymous starts without changing the selected registration links', async () => {
+  const harness = createHarness()
+  let signedIn = false
+  const guide = load('../app/guides/list-of-field-inspection-companies/page.tsx', {
+    '@/lib/seo': { generatePageMetadata: value => value },
+    '@/lib/auth-server': { getCurrentUser: async () => signedIn ? { sub: 'fixture' } : null },
+    '@/components/FreeSignupCta': harness.cta,
+  })
+  const jobs = load('../app/jobs/JobsView.tsx', {
+    react: { useState: value => [value], useEffect() {} },
+    'next/navigation': { useSearchParams: () => new URLSearchParams() },
+    '@/components/auth-provider': { useAuth: () => ({ isAuthenticated: signedIn, hasAccess: () => false }) },
+    '@/components/Gate': { Gate: ({ fallback }) => fallback },
+    '@/components/FreeSignupCta': harness.cta,
+    '@/components/ui/button': { buttonVariants: () => '' },
+    '@/components/ui/card': {}, '@/components/ui/select': {}, '@/components/ui/input': {},
+    '@/components/ui/skeleton': {}, '@/app/hiring-firms/constants': {},
+    '@/components/ui/tabs': { Tabs: 'section', TabsList: 'div', TabsTrigger: 'button', TabsContent: 'div' },
+  })
+  const registration = node => node.type === 'a' && node.props.href?.includes('widgetMode=register')
+  for (const [view, href, plan] of [
+    [guide.default, freeSignupUrl, 'Free'],
+    [jobs.JobsView, 'https://nested-objects.outseta.com/auth?widgetMode=register&planFamilyUid=BWzE6P9E&planPaymentTerm=month&skipPlanOptions=true#o-anonymous', undefined],
+  ]) {
+    signedIn = false
+    const before = harness.signupStarts.length
+    const links = nodes(expand(await view()), registration)
+    assert.equal(links.length, 1)
+    const { props } = links[0]
+    assert.equal(props.href, href)
+    assert.equal(harness.signupStarts.length, before, 'Rendering must not count a signup')
+    for (const event of [clickEvent(), clickEvent({ detail: 0 }), clickEvent({ button: 1 }),
+      clickEvent({ button: 2 }), clickEvent({ defaultPrevented: true })]) {
+      props.onClick(event)
+      props.onAuxClick(event)
+      assertNativeNavigation(event)
+    }
+    assert.deepEqual(harness.signupStarts.slice(before), [plan, plan, plan])
+    signedIn = true
+    assert.equal(nodes(expand(await view()), registration).length, 0)
+  }
+})
+
+test('only invited visitors start Founders registration, before the modal or fallback even if analytics fails', async () => {
+  for (const modal of [true, false]) {
+    const calls = []
+    let signedIn = false
+    let status = 'valid'
+    const window = {
+      location: { set href(url) { calls.push(url) } },
+      Outseta: modal ? { auth: { open(options) { calls.push(JSON.parse(JSON.stringify(options))) } } } : undefined,
+    }
+    const { WelcomeBackView } = load('../app/welcome-back/WelcomeBackView.tsx', {
+      react: { useState: () => [{ status, firstName: 'Fixture' }], useEffect() {} },
+      'next/navigation': { useSearchParams: () => new URLSearchParams('token=synthetic-invite') },
+      '@/components/auth-provider': { useAuth: () => ({ isAuthenticated: signedIn }) },
+      '@/lib/plan-config': planConfig,
+      '@/lib/ac-events': { trackSignupStarted(...args) { calls.push(args); if (!modal) throw new Error('Tracking blocked') } },
+    }, { window, fetch: async path => calls.push(path) })
+    const claimButtons = () => nodes(WelcomeBackView(), node => node.type === 'button' && /Claim Your Founders Account/.test(content(node)))
+    const [button] = claimButtons()
+    assert.deepEqual(calls, [])
+    await button.props.onClick()
+    assert.deepEqual(calls, [['Founders'], '/api/founders-token', modal
+      ? { widgetMode: 'register', planUid: planConfig.PLAN_UIDS.FOUNDERS, planPaymentTerm: 'year', skipPlanOptions: true }
+      : `https://nested-objects.outseta.com/auth?widgetMode=register&planUid=${planConfig.PLAN_UIDS.FOUNDERS}#o-anonymous`])
+    signedIn = true
+    assert.equal(claimButtons().length, 0)
+    signedIn = false
+    for (status of ['loading', 'invalid', 'redeemed', 'no-token']) assert.equal(claimButtons().length, 0)
+    assert.equal(calls.length, 3)
+  }
+})
 
 test('visitor CTA is a native direct Free registration link with no SDK or plan-selection dependency', () => {
   const harness = createHarness()

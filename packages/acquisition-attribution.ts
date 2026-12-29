@@ -8,6 +8,44 @@ type Attribution = Record<string, string>
 const FIRST_KEY = 'ac_utm_first_touch'
 const LAST_KEY = 'ac_utm_last_touch'
 
+// A category is enough to distinguish an organic visit from a campaign.
+// Never retain a referring URL, search term, username or unknown hostname.
+const REFERRERS: Record<string, string[]> = {
+  google: ['google.com', 'google.ca', 'google.co.uk', 'google.com.au'],
+  bing: ['bing.com'], yahoo: ['search.yahoo.com'], duckduckgo: ['duckduckgo.com'],
+  facebook: ['facebook.com', 'fb.com'], instagram: ['instagram.com'],
+  linkedin: ['linkedin.com', 'lnkd.in'], youtube: ['youtube.com', 'youtu.be'],
+  tiktok: ['tiktok.com'], reddit: ['reddit.com', 'redd.it'], x: ['x.com', 'twitter.com', 't.co'],
+  chatgpt: ['chatgpt.com', 'chat.openai.com'], perplexity: ['perplexity.ai'],
+}
+
+export function safeFirstReferrer(value: unknown): string | undefined {
+  return typeof value === 'string' && (value === 'other' || Object.prototype.hasOwnProperty.call(REFERRERS, value)) ? value : undefined
+}
+
+function referringSite(): URL | undefined {
+  if (typeof document === 'undefined' || !document.referrer) return undefined
+  try {
+    const ref = new URL(document.referrer)
+    if (!['https:', 'http:'].includes(ref.protocol) || ref.username || ref.password || ref.origin === window.location.origin) return undefined
+    return ref
+  } catch { return undefined }
+}
+
+function referrerCategory(ref: URL | undefined): string | undefined {
+  if (!ref) return undefined
+  const host = ref.hostname.toLowerCase().replace(/\.$/, '')
+  const matches = (domain: string) => host === domain || host.endsWith('.' + domain)
+  if (['nestedobjects.com', 'outseta.com', 'stripe.com', 'activehosted.com', 'vercel.app',
+    'auth0.com', 'microsoftonline.com', 'appleid.apple.com', 'login.live.com', 'paypal.com'].some(matches)
+    || /(^|\.)(?:accounts?|auth|checkout|login|mail|oauth|payments?|signin|sso)\./.test(host)
+    || !host.includes('.') || !/[a-z]$/.test(host)) return undefined
+  for (const [category, domains] of Object.entries(REFERRERS)) {
+    if (domains.some(matches)) return category
+  }
+  return 'other'
+}
+
 function safeValue(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const text = value.trim()
@@ -20,8 +58,9 @@ export function safePage(value: unknown): string | undefined {
   const text = safeValue(value)
   if (!text) return undefined
   const path = text.split(/[?#]/)[0]
+  if (/^\/\/|[%\\:]|(?:^|\/)\.\.(?:\/|$)/.test(path)) return undefined
   if (/^\/(?:firms|members|profiles)\//.test(path)) return `/${path.split('/')[1]}/[id]`
-  if (/^\/(?:api|admin|inspector-dashboard|profile)(?:\/|$)/.test(path)) return undefined
+  if (/^\/(?:api|admin|auth|login|settings|account|checkout|billing|inspector-dashboard|profile)(?:\/|$)/i.test(path)) return undefined
   return path
 }
 
@@ -35,6 +74,8 @@ function sanitize(value: unknown): Attribution {
   }
   const page = safePage(input.landing_page)
   if (page) output.landing_page = page
+  const referrer = safeFirstReferrer(input.first_referrer)
+  if (referrer) output.first_referrer = referrer
   return output
 }
 
@@ -55,38 +96,53 @@ export function currentAttribution(): Attribution {
   return sanitize(input)
 }
 
-export function captureJourneyAttribution(): void {
-  if (typeof window === 'undefined') return
+function captureTouches() {
   const current = currentAttribution()
-  const first = read('sessionStorage', FIRST_KEY)
-  if (!first.landing_page && Object.keys(first).length === 0) {
+  let first = read('sessionStorage', FIRST_KEY)
+  const newVisit = Object.keys(first).length === 0
+  if (newVisit) {
     const query = new URLSearchParams(window.location.search)
     const inherited: Attribution = {}
     for (const key of UTM_KEYS) {
       const value = safeValue(query.get(`first_${key}`))
       if (value) inherited[key] = value
     }
-    // Carry the original campaign across owned host handoffs; never replace an existing first touch.
-    write('sessionStorage', FIRST_KEY, Object.keys(inherited).length ? { ...inherited, landing_page: current.landing_page } : current)
+    const ref = referringSite()
+    const publicHandoff = ref && window.location.origin === 'https://members.nestedobjects.com'
+      && ['https://nestedobjects.com', 'https://www.nestedobjects.com'].includes(ref.origin)
+    // An originally untagged visit must stay untagged even if the member link has a later campaign.
+    first = Object.keys(inherited).length || (publicHandoff && safePage(query.get('entry_page'))) ? inherited : { ...current }
+    if (current.landing_page) first.landing_page = current.landing_page
+    const referral = publicHandoff ? safeFirstReferrer(query.get('first_referrer')) : referrerCategory(ref)
+    if (referral) first.first_referrer = referral
+    write('sessionStorage', FIRST_KEY, first)
   }
+  // A previous visitor or another tab must not supply the campaign for this signup.
+  // Preserve the legacy last-touch mirror but only read the current tab's journey.
   const hasCampaign = UTM_KEYS.some(key => current[key])
-  if (hasCampaign || Object.keys(read('localStorage', LAST_KEY)).length === 0) write('localStorage', LAST_KEY, current)
+  const last = newVisit || hasCampaign ? current : read('sessionStorage', LAST_KEY)
+  if (newVisit || hasCampaign) {
+    write('sessionStorage', LAST_KEY, current)
+    write('localStorage', LAST_KEY, current)
+  }
+  return { first, last }
 }
 
-export function journeyAttribution() {
-  captureJourneyAttribution()
-  const current = currentAttribution()
-  const first = read('sessionStorage', FIRST_KEY)
-  const last = read('localStorage', LAST_KEY)
-  // A new URL campaign wins as a whole; never mix partial UTMs from two campaigns.
-  const campaign = UTM_KEYS.some(key => current[key]) ? current : last
+export function captureJourneyAttribution(): void {
+  if (typeof window !== 'undefined') captureTouches()
+}
+
+export function journeyAttribution(): Attribution {
+  if (typeof window === 'undefined') return {}
+  const { first, last } = captureTouches()
   const context: Record<string, string> = {}
   for (const key of UTM_KEYS) {
-    if (campaign[key]) context[key] = campaign[key]
+    if (last[key]) context[key] = last[key]
     if (first[key]) context[`first_${key}`] = first[key]
     if (last[key]) context[`last_${key}`] = last[key]
   }
   if (first.landing_page) context.landing_page = first.landing_page
+  if (first.first_referrer) context.first_referrer = first.first_referrer
   return context
 }
 
@@ -96,12 +152,14 @@ export function decorateAcquisitionUrl(href: string, source?: string): string {
   try {
     const origin = window.location.origin
     const destination = new URL(href, origin)
-    if (destination.protocol !== 'https:') return href
+    if (destination.protocol !== 'https:' || destination.port || destination.username || destination.password) return href
     const isMemberHandoff = destination.hostname === 'members.nestedobjects.com' && destination.origin !== origin
+      && !!safePage(destination.pathname)
     const isRegistration = destination.hostname === 'nested-objects.outseta.com'
       && destination.pathname === '/auth' && destination.searchParams.get('widgetMode') === 'register'
     if (!isMemberHandoff && !isRegistration) return href
     const attribution = journeyAttribution()
+    if (isMemberHandoff && attribution.first_referrer) destination.searchParams.set('first_referrer', attribution.first_referrer)
     const destinationHasCampaign = UTM_KEYS.some(key => destination.searchParams.has(key))
     for (const key of UTM_KEYS) {
       // Explicit campaign on a destination takes precedence over the current campaign.

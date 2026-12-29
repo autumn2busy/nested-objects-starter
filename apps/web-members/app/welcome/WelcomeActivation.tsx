@@ -77,7 +77,7 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
   const [emailConsentResult, setEmailConsentResult] = useState<{ scope: string | null; status: EmailConsentStatus }>({ scope: null, status: 'checking' })
   const [consentCheckAttempt, setConsentCheckAttempt] = useState(0)
   const [confirmationCheck, setConfirmationCheck] = useState<ConfirmationCheck>({ scope: null, pending: false, message: '', reviewRequired: false })
-  const consentRequestScope = useRef<{ active: boolean } | null>(null)
+  const consentRequestScope = useRef<{ scope: string | null; active: boolean; submitting: boolean } | null>(null)
   const emailConsentStatus = emailConsentResult.scope === consentScope ? emailConsentResult.status : 'checking'
   const currentConfirmationCheck = confirmationCheck.scope === consentScope ? confirmationCheck : null
   const firedSignUpEvent = useRef(false)
@@ -92,7 +92,7 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
   }, [consentScope])
 
   useEffect(() => {
-    const requestScope = { active: true }
+    const requestScope = { scope: consentScope, active: true, submitting: false }
     consentRequestScope.current = requestScope
     setEmailConsentRequested(false)
     setEmailConsentResult({ scope: consentScope, status: 'checking' })
@@ -233,7 +233,8 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
     if (!consentScope || !emailConsentRequested || !['idle', 'error'].includes(emailConsentStatus)) return
 
     const requestScope = consentRequestScope.current
-    if (!requestScope?.active) return
+    if (!requestScope?.active || requestScope.scope !== consentScope || requestScope.submitting) return
+    requestScope.submitting = true
     setEmailConsentResult({ scope: consentScope, status: 'submitting' })
     try {
       const response = await fetch('/api/conversion-events', {
@@ -253,7 +254,17 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
       setEmailConsentResult({ scope: consentScope, status: 'recorded' })
     } catch (error) {
       console.warn('[Welcome] Unable to record email preference:', error)
+      requestScope.submitting = false
       if (requestScope.active) setEmailConsentResult({ scope: consentScope, status: 'error' })
+      return
+    }
+
+    // Only the member's explicit submit can open the blank form. Never open it
+    // on a saved receipt read or pass personal details to the form URL.
+    try {
+      window.open(LIFECYCLE_EMAIL_CONFIRMATION_FORM_URL, '_blank', 'noopener,noreferrer')
+    } catch {
+      // A browser may block a new tab after the server responds. Keep the link available.
     }
   }
 
@@ -359,20 +370,18 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
           {email && <p className="mt-3 text-sm text-slate-500">Signed in as {email}</p>}
         </header>
 
-        <InspectorStartGuide />
-
         {planUid === PLAN_UIDS.FREE ? (
           <section
-            className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
+            className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"
             aria-labelledby="lifecycle-email-heading"
           >
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-copper">Optional email guidance</p>
             <h2 id="lifecycle-email-heading" className="mt-2 scroll-mt-28 text-xl font-semibold text-slate-900">
-              Request practical member tips by email
+              Get tips for starting out as an inspector
             </h2>
             <p id="lifecycle-email-description" className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-              Ask for onboarding tips and occasional membership guidance at the email tied to your account. This
-              records your request only; email updates remain off unless you complete a separate email confirmation.
+              You can use your Free account without signing up for emails. To opt in, complete the form with your
+              account email and confirm the link in your inbox.
             </p>
 
             {emailConsentStatus === 'checking' ? (
@@ -391,8 +400,8 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
             ) : emailConsentStatus === 'recorded' ? (
               <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
                 <p role="status">
-                  Request recorded. Complete the confirmation form, then use the confirmation link sent to your inbox.
-                  Email updates remain off until both steps are complete.
+                  Request recorded. If you haven’t already, complete the confirmation form and click the link in your email.
+                  Both steps are required for email updates.
                 </p>
                 <a
                   href={LIFECYCLE_EMAIL_CONFIRMATION_FORM_URL}
@@ -400,7 +409,7 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
                   rel="noopener noreferrer"
                   className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-brand-copper px-5 py-3 font-semibold text-white transition hover:bg-brand-copperDark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-copper"
                 >
-                  Send my confirmation email
+                  Open confirmation form in a new tab
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 </a>
                 <p className="mt-4">After using the confirmation link in your inbox, check your onboarding status.</p>
@@ -428,24 +437,27 @@ export function WelcomeActivation({ isNewUser }: WelcomeActivationProps) {
                       if (emailConsentStatus === 'error') setEmailConsentResult({ scope: consentScope, status: 'idle' })
                     }}
                   />
-                  <span>I want optional onboarding and membership emails from Nested Objects.</span>
+                  <span>Email me getting-started guidance and occasional membership offers from Nested Objects. I can unsubscribe anytime.</span>
                 </label>
                 <button
                   type="submit"
                   disabled={!emailConsentRequested || emailConsentStatus === 'submitting'}
                   className="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-copper px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-copperDark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-copper disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {emailConsentStatus === 'submitting' ? 'Recording request...' : 'Record my request'}
+                  {emailConsentStatus === 'submitting' ? 'Saving request...' : 'Save and open confirmation form'}
                 </button>
+                <p className="mt-2 text-xs leading-5 text-slate-600">The form opens in a new tab. Saving your request alone does not subscribe you.</p>
                 {emailConsentStatus === 'error' ? (
                   <p className="mt-3 text-sm text-red-700" role="alert">
-                    We could not record that request. Nothing was changed; please try again.
+                    We could not confirm that your request was saved. Please try again.
                   </p>
                 ) : null}
               </form>
             )}
           </section>
         ) : null}
+
+        <InspectorStartGuide />
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-slate-600">Already know where you are headed?</p>

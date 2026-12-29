@@ -23,6 +23,23 @@ function logOutcome(recorded: boolean, code: string) {
   console.info('signup-consent', recorded ? 'recorded' : 'not_recorded', label)
 }
 
+// Describe only a small, fixed set of schema states on a signed rejection.
+// Never serialize keys, values, identifiers, checkbox choices or the body.
+function logMissingBundleShape(payload: unknown) {
+  const isObject = (value: unknown): value is Record<string, unknown> =>
+    !!value && typeof value === 'object' && !Array.isArray(value)
+  const body = isObject(payload) ? payload : {}
+  const field = (key: string) => !Object.prototype.hasOwnProperty.call(body, key)
+    ? 'missing' : isObject(body[key]) ? 'object' : 'invalid'
+  const shape = !isObject(payload) ? 'not_object'
+    : isObject(body.Data) || isObject(body.data) ? 'wrapped'
+      : Array.isArray(body.PersonAccount) ? 'relationships'
+        : isObject(body.person) || isObject(body.account) || isObject(body.subscription) ? 'lowercase'
+          : 'other'
+  console.info('signup-consent-shape', shape, 'person', field('Person'), 'account', field('Account'),
+    'subscription', field('Subscription'))
+}
+
 function unrecorded(reason: string, status: number) {
   logOutcome(false, reason)
   return NextResponse.json({ recorded: false, reason }, { status })
@@ -49,6 +66,7 @@ export async function POST(request: Request) {
   }
   const decision = evaluateSignupConsent(payload, PLAN_UIDS.FREE)
   if (decision.status !== 'accepted') {
+    if (decision.reason === 'registration_bundle_required') logMissingBundleShape(payload)
     return unrecorded(decision.reason, decision.status === 'ignored' ? 200 : 422)
   }
   if (process.env.VERCEL_ENV === 'preview' && process.env.INTELLIGENCE_OS_ADMIN_ENABLED === 'true') {
