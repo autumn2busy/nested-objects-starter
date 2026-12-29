@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 export const CONVERSION_EVENT_NAMES = [
   'signup_started',
   'signup_completed',
+  'signup_attribution_linked',
   'lifecycle_email_consent_requested',
   'profile_completed',
   'directory_viewed',
@@ -34,6 +35,7 @@ const EVENT_NAMES = new Set<string>(CONVERSION_EVENT_NAMES)
 // Paid lifecycle signals are written by the existing server webhook flow.
 // Browser telemetry cannot establish a subscription or payment outcome.
 const SERVER_ONLY_EVENT_NAMES = new Set<ConversionEventName>([
+  'signup_attribution_linked',
   'purchase',
   'subscription_created',
   'subscription_upgraded',

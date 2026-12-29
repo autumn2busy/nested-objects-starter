@@ -11,7 +11,7 @@ const code = ts.transpileModule(source, {
 
 // Execute the real tracker with synthetic browser storage and a recording fetch.
 // No external analytics SDK, credential, browser session, or network is available.
-function createHarness({ deniedStorage, deniedMethod, rejectFetch = false, search = '?utm_source=example_campaign' } = {}) {
+function createHarness({ status = 204, deniedStorage, deniedMethod, rejectFetch = false, search = '?utm_source=example_campaign' } = {}) {
   const requests = []
   const stores = { localStorage: new Map(), sessionStorage: new Map() }
   const window = { location: { pathname: '/membership-pricing', search }, dataLayer: [] }
@@ -21,7 +21,7 @@ function createHarness({ deniedStorage, deniedMethod, rejectFetch = false, searc
   context.fetch = async (url, options) => {
     requests.push({ url, ...options, body: JSON.parse(options.body) })
     if (rejectFetch) throw new Error('Synthetic network unavailable')
-    return { ok: true }
+    return { ok: true, status }
   }
   for (const name of Object.keys(stores)) {
     const storage = {
@@ -29,6 +29,7 @@ function createHarness({ deniedStorage, deniedMethod, rejectFetch = false, searc
         if (deniedMethod === name) throw new Error('Synthetic storage read denied')
         return stores[name].get(key) ?? null
       },
+      removeItem(key) { stores[name].delete(key) },
       setItem(key, value) {
         if (deniedMethod === name) throw new Error('Synthetic storage write denied')
         stores[name].set(key, value)
@@ -138,4 +139,64 @@ test('verification preserves private receipts while suppressing dataLayer and di
   assert.equal(h.requests[0].body.eventData.utm_source, 'verification')
   assert.equal(ga.length, 0)
   assert.equal(h.window.dataLayer.length, 0)
+})
+
+test('an authenticated return links only the pending signup pointer and consumes it once', async () => {
+  const { tracker, requests, stores } = createHarness()
+  tracker.trackSignupStarted('Free')
+  const { clientEventId: eventId, anonymousId } = requests[0].body
+  stores.sessionStorage.clear()
+  assert.equal(await tracker.linkPendingSignup(), 'done')
+  assert.equal(requests[1].url, '/api/signup-attribution')
+  assert.deepEqual(requests[1].body, { eventId, anonymousId })
+  assert.equal(requests[1].credentials, 'same-origin')
+  await tracker.linkPendingSignup()
+  assert.equal(requests.length, 2)
+})
+
+test('expired, changed-browser, QA and storage-denied signups never submit a link', async () => {
+  for (const mode of ['expired', 'changed', 'qa', 'denied']) {
+    const { tracker, requests, stores } = createHarness({
+      deniedStorage: mode === 'denied' ? 'localStorage' : undefined,
+      search: mode === 'qa' ? '?utm_source=verification' : '',
+    })
+    tracker.trackSignupStarted('Free')
+    const key = 'nested_objects_pending_signup_v1'
+    if (mode === 'expired') stores.localStorage.set(key, JSON.stringify({ ...JSON.parse(stores.localStorage.get(key)), startedAt: 1 }))
+    if (mode === 'changed') stores.localStorage.set('nested_objects_anonymous_id', 'another')
+    await tracker.linkPendingSignup()
+    assert.equal(requests.length, 1, mode)
+  }
+})
+
+test('a delayed webhook keeps the pointer for the next bounded attempt', async () => {
+  const { tracker, requests } = createHarness({ status: 202 })
+  tracker.trackSignupStarted('Pro')
+  assert.equal(await tracker.linkPendingSignup(), 'retry')
+  await tracker.linkPendingSignup()
+  assert.deepEqual(requests[1].body, requests[2].body)
+})
+
+test('overlapping signups in separate tabs do not attach one visitor to another', async () => {
+  const { tracker, requests, stores } = createHarness()
+  tracker.trackSignupStarted('Free')
+  stores.sessionStorage.clear()
+  tracker.trackSignupStarted('Free')
+  await tracker.linkPendingSignup()
+  assert.equal(requests.length, 2)
+})
+
+test('logout clears pending signup, anonymous identifiers and both campaign touches', async () => {
+  const { tracker, requests, stores, window } = createHarness()
+  tracker.trackSignupStarted('Free')
+  window.location.search = ''
+  stores.localStorage.set('unrelated','keep')
+  tracker.clearSignupJourney()
+  await tracker.linkPendingSignup()
+  assert.equal(requests.length, 1)
+  assert.equal(stores.localStorage.get('unrelated'), 'keep')
+  tracker.trackSignupStarted('Free')
+  assert.notEqual(requests[0].body.anonymousId,requests[1].body.anonymousId)
+  assert.notEqual(requests[0].body.sessionId,requests[1].body.sessionId)
+  assert.equal(requests[1].body.eventData.first_utm_source,undefined)
 })

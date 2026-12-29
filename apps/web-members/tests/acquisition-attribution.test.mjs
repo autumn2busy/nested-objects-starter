@@ -227,6 +227,94 @@ test('original campaign survives a real fresh-browser-storage public to member h
   assert.equal(data.last_utm_source, 'second'); assert.equal(data.landing_page, '/guides/example')
 })
 
+test('organic first source survives a public guide, member navigation and signup without invented UTMs or raw referrer data', () => {
+  const pub = harness({ url: 'https://nestedobjects.com/guides/notary' })
+  pub.context.document = { referrer: 'https://l.facebook.com/private/guest?name=test%40example.invalid#secret' }
+  pub.helper.captureJourneyAttribution()
+  pub.window.location = new URL('https://nestedobjects.com/pricing')
+  const href = pub.helper.decorateAcquisitionUrl('https://members.nestedobjects.com/membership-pricing')
+  assert.equal(new URL(href).searchParams.get('first_referrer'), 'facebook')
+  assert.doesNotMatch(href, /guest|private|secret|example|l\.facebook|utm_source/)
+  const member = harness({ url: href })
+  member.context.document = { referrer: 'https://nestedobjects.com/' }
+  member.helper.captureJourneyAttribution()
+  member.window.location = new URL('https://members.nestedobjects.com/tools')
+  member.context.document.referrer = 'https://members.nestedobjects.com/membership-pricing'
+  member.tracker.trackSignupStarted('Free')
+  const data = member.requests[0].body.eventData
+  assert.equal(data.first_referrer, 'facebook')
+  assert.equal(data.landing_page, '/guides/notary')
+  assert.equal(data.utm_source, undefined)
+  assert.equal(data.first_utm_source, undefined)
+  assert.equal(member.window.dataLayer[0].acquisition.first_referrer, undefined)
+  const hosted = member.helper.decorateAcquisitionUrl('https://nested-objects.outseta.com/auth?widgetMode=register')
+  assert.equal(new URL(hosted).searchParams.has('first_referrer'), false)
+})
+
+test('a fresh tab with a legacy campaign in local storage cannot misattribute a direct signup', () => {
+  const h = harness({ url: 'https://members.nestedobjects.com/' })
+  h.stores.localStorage.set('ac_utm_last_touch', JSON.stringify({ utm_source: 'verification', utm_campaign: 'stale' }))
+  assert.deepEqual(plain(h.helper.journeyAttribution()), { landing_page: '/' })
+  h.window.location = new URL('https://members.nestedobjects.com/guides?utm_source=recent')
+  h.helper.captureJourneyAttribution()
+  h.stores.localStorage.set('ac_utm_last_touch', JSON.stringify({ utm_source: 'someone_else' }))
+  h.window.location = new URL('https://members.nestedobjects.com/membership-pricing')
+  assert.deepEqual(plain(h.helper.journeyAttribution()), { landing_page: '/', utm_source: 'recent', last_utm_source: 'recent' })
+})
+
+test('a later campaign on the member link stays separate from an untagged original visit', () => {
+  for (const referrer of ['', 'https://l.facebook.com/']) {
+    const pub = harness({ url: 'https://www.nestedobjects.com/guides/notary' })
+    pub.context.document = { referrer }
+    const href = pub.helper.decorateAcquisitionUrl('https://members.nestedobjects.com/membership-pricing?utm_source=later')
+    const member = harness({ url: href })
+    member.context.document = { referrer: 'https://www.nestedobjects.com/' }
+    const data = member.helper.journeyAttribution()
+    assert.equal(data.first_referrer, referrer ? 'facebook' : undefined)
+    assert.equal(data.first_utm_source, undefined)
+    assert.equal(data.utm_source, 'later')
+    assert.equal(data.last_utm_source, 'later')
+  }
+})
+
+test('referrals are allowlisted, never inferred from untrusted parameters, internal hosts, login or billing', () => {
+  for (const [referrer, expected] of [
+    ['', undefined], ['not a URL', undefined], ['javascript:alert(1)', undefined],
+    ['https://accounts.google.com/signin', undefined], ['https://login.microsoftonline.com/', undefined],
+    ['https://nested-objects.outseta.com/auth', undefined], ['https://checkout.stripe.com/pay', undefined],
+    ['https://www.nestedobjects.com/', undefined], ['https://firms.nestedobjects.com/', undefined],
+    ['https://www.youtube.com/watch?secret=x', 'youtube'], ['https://www.google.com/search?q=secret', 'google'],
+    ['https://google.com.example.org/private', 'other'], ['https://community.example.org/', 'other'],
+    ['https://chatgpt.com/share/private', 'chatgpt'], ['https://www.linkedin.com/', 'linkedin'],
+  ]) {
+    const h = harness({ url: 'https://members.nestedobjects.com/?first_referrer=hidden.invalid' })
+    h.context.document = { referrer }
+    assert.equal(h.helper.journeyAttribution().first_referrer, expected, referrer)
+    assert.equal(h.helper.safeFirstReferrer(referrer), undefined)
+  }
+  const h = harness({ url: 'https://members.nestedobjects.com/?first_referrer=google' })
+  h.context.document = { referrer: '' }
+  assert.equal(h.helper.journeyAttribution().first_referrer, undefined)
+  for (const unsafe of ['constructor', '__proto__', 'https://reddit.com/', 'private', 123, ['google']]) {
+    assert.equal(h.helper.safeFirstReferrer(unsafe), undefined)
+  }
+})
+
+test('denied storage keeps only safe current referral and campaign data, never decorating protected paths', () => {
+  const h = harness({ denied: true })
+  h.context.document = { referrer: 'https://m.youtube.com/watch?x=unsafe' }
+  const data = h.helper.journeyAttribution()
+  assert.equal(data.first_referrer, 'youtube')
+  assert.equal(data.first_utm_source, 'google')
+  for (const path of ['/auth/callback', '/login', '/billing', '/profile', '/api/test', '/admin', '/account', '/checkout']) {
+    const url = 'https://members.nestedobjects.com' + path
+    assert.equal(h.helper.decorateAcquisitionUrl(url), url)
+  }
+  for (const path of ['//private.example.org', '/auth/token', '/%61dmin', '/settings/private']) {
+    assert.equal(h.helper.safePage(path), undefined)
+  }
+})
+
 test('state directories and readiness guide entry pages are included', () => {
   const h = harness()
   for (const page of ['/hiring-firms/georgia', '/inspector-resource-center', '/inspector-resource-center/readiness-guides']) assert.equal(h.helper.isIntentPage(page), true)

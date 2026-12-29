@@ -126,7 +126,7 @@ export function DashboardView({ showOnboarding }: DashboardViewProps) {
             </div>
 
             {/* Onboarding Checklist */}
-            {showOnboarding && <OnboardingWidget />}
+            <OnboardingWidget showGuide={showOnboarding} />
 
             {/* Elite Exclusive Perks */}
             {isAuthenticated && (planUid === 'NmdnNO90' || planUid === 'rmk5Xk9g') && (

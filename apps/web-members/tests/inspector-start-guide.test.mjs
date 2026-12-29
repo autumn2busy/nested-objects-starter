@@ -115,6 +115,7 @@ function createHarness(relativePath, exportName, initialAuth = {}, navigation = 
     document: navigation.document,
     window: {
       location: navigation.location,
+      open: navigation.open,
       Outseta: { getUser() { sideEffects.sdkReads += 1; return { FullName: 'Synthetic Inspector', Email: 'synthetic@example.invalid' } } },
       gtag: (...args) => sideEffects.analytics.push(args),
       setTimeout: (callback, delay) => { sideEffects.timers.push({ callback, delay }); return sideEffects.timers.length },
@@ -239,6 +240,34 @@ test('onboarding guide can hide and reopen without completion, persistence, or m
   assert.doesNotMatch(source, /completeOnboardingAction|localStorage|sessionStorage|\bfetch\s*\(/)
 })
 
+test('the dashboard keeps the Free email option above the guide, even after hiding or finishing the guide', () => {
+  const free = { isAuthenticated: true, planUid: 'L9nbKV9Z' }
+  const widget = createHarness('../components/onboarding/onboarding-widget.tsx', 'OnboardingWidget', free)
+  const { DashboardView } = load('../components/dashboard/dashboard-view.tsx', {
+    react: { useState: initial => [initial, () => {}], useEffect() {} },
+    '@/lib/plan-config': load('../lib/plan-config.ts'),
+    '@/components/auth-provider': { useAuth: () => free },
+    '@/components/onboarding/onboarding-widget': { OnboardingWidget: props => widget.render(props) },
+    '@/components/ui/card': { Card: 'div', CardContent: 'div', CardHeader: 'div', CardTitle: 'div' },
+    '@/components/dashboard/QuickActions': { QuickActions: 'aside' },
+    '@/components/IndustryNews': { IndustryNews: 'aside' },
+  })
+  const href = '/welcome#lifecycle-email-heading'
+  const dashboard = showOnboarding => expand(DashboardView({ showOnboarding }))
+  const visible = dashboard(true)
+  assert.equal(nodes(visible, node => node.type === 'a')[0].props.href, href)
+  assert.match(content(visible), /Review optional emails/)
+  assert.match(content(visible), /Complete my private profile/)
+  nodes(visible, node => node.type === 'button' && content(node) === 'Hide for now')[0].props.onClick()
+  for (const tree of [dashboard(true), dashboard(false)]) {
+    assert.equal(nodes(tree, node => node.props.href === href).length, 1)
+    assert.doesNotMatch(content(tree), /Complete my private profile/)
+  }
+  assert.doesNotMatch(content(dashboard(false)), /Show getting-started guide|Hide for now/)
+  assert.deepEqual(widget.sideEffects.requests, [])
+  assert.deepEqual(widget.sideEffects.statusReads, [])
+})
+
 test('only signed-in Free members get a voluntary email link without sign-up tracking or enrollment', async () => {
   const free = { isAuthenticated: true, planUid: 'L9nbKV9Z' }
   for (const auth of [
@@ -251,7 +280,10 @@ test('only signed-in Free members get a voluntary email link without sign-up tra
     const links = nodes(widget.tree, node => node.type === 'a' && node.props.href?.startsWith('/welcome'))
     assert.equal(links.length, auth === free ? 1 : 0)
     assert.deepEqual(widget.sideEffects.requests, [])
-    if (auth !== free) continue
+    if (auth !== free) {
+      assert.equal(widget.render({ showGuide: false }), null)
+      continue
+    }
     assert.equal(links[0].props.prefetch, false)
     assert.equal(links[0].props.href, '/welcome#lifecycle-email-heading')
     const scrolled = []
@@ -344,10 +376,11 @@ test('authenticated new-member welcome preserves existing signup and activation 
 })
 
 test('authenticated Free welcome requires an unchecked deliberate choice before recording a request', async () => {
+  const opened = []
   const harness = createHarness('../app/welcome/WelcomeActivation.tsx', 'WelcomeActivation', {
     isAuthenticated: true,
     planUid: 'L9nbKV9Z',
-  })
+  }, { open: (...args) => opened.push(args) })
   harness.render({ isNewUser: false })
   await harness.settle()
 
@@ -356,8 +389,14 @@ test('authenticated Free welcome requires an unchecked deliberate choice before 
   assert.ok(checkbox)
   assert.equal(checkbox.props.checked, false)
   assert.equal(submit.props.disabled, true)
-  assert.match(content(harness.tree), /records your request only/i)
-  assert.match(content(harness.tree), /remain off unless you complete a separate email confirmation/i)
+  assert.match(content(harness.tree), /Free account without signing up for emails/i)
+  assert.match(content(harness.tree), /occasional membership offers from Nested Objects. I can unsubscribe anytime/i)
+  assert.match(content(harness.tree), /Saving your request alone does not subscribe you/i)
+  assert.match(content(submit), /Save and open confirmation form/)
+  const actions = nodes(harness.tree, node => node.type === 'input' || node.props.href === '/profile')
+  assert.equal(actions[0], checkbox)
+  assert.equal(actions[1].props.href, '/profile')
+  await nodes(harness.tree, node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} })
   assert.equal(harness.sideEffects.requests.length, 0)
 
   checkbox.props.onChange({ target: { checked: true } })
@@ -367,6 +406,7 @@ test('authenticated Free welcome requires an unchecked deliberate choice before 
   assert.equal(checkbox.props.checked, true)
   assert.equal(submit.props.disabled, false)
   assert.equal(harness.sideEffects.requests.length, 0, 'checking alone never records a request')
+  assert.deepEqual(opened, [])
 
   const form = nodes(harness.tree, node => node.type === 'form')[0]
   let prevented = false
@@ -382,11 +422,46 @@ test('authenticated Free welcome requires an unchecked deliberate choice before 
   assert.equal(nodes(harness.tree, node => node.props.role === 'status').length, 1)
   assert.match(content(harness.tree), /Request recorded/i)
   assert.match(content(harness.tree), /complete the confirmation form/i)
-  assert.match(content(harness.tree), /remain off until both steps are complete/i)
+  assert.match(content(harness.tree), /Both steps are required for email updates/i)
+  assert.deepEqual(opened, [['https://awilliams.activehosted.com/f/90', '_blank', 'noopener,noreferrer']])
   const confirmationLink = nodes(harness.tree, node => node.type === 'a' && node.props.href === 'https://awilliams.activehosted.com/f/90')[0]
   assert.ok(confirmationLink)
   assert.equal(confirmationLink.props.target, '_blank')
   assert.equal(confirmationLink.props.rel, 'noopener noreferrer')
+})
+
+test('a double click opens at most one blank form after the matching receipt and preserves a fallback link', async () => {
+  for (const changeAccount of [false, true]) {
+    let release
+    const opened = []
+    const harness = createHarness('../app/welcome/WelcomeActivation.tsx', 'WelcomeActivation', {
+      isAuthenticated: true, planUid: 'L9nbKV9Z', user: { sub: 'member-a' },
+    }, { open: url => { opened.push(url); throw new Error('Synthetic popup block') } })
+    harness.setConversionResponder(() => new Promise(resolve => { release = resolve }))
+    harness.render({ isNewUser: false })
+    await harness.settle()
+    nodes(harness.tree, node => node.props.type === 'checkbox')[0].props.onChange({ target: { checked: true } })
+    harness.render()
+    const submit = nodes(harness.tree, node => node.type === 'form')[0].props.onSubmit
+    const pending = submit({ preventDefault() {} })
+    const duplicate = submit({ preventDefault() {} })
+    assert.equal(harness.sideEffects.requests.length, 1)
+    assert.deepEqual(opened, [])
+    if (changeAccount) {
+      harness.setAuth({ user: { sub: 'member-b' } })
+      harness.render()
+      await harness.settle()
+    }
+    release({ status: 200, json: async () => ({ recorded: true }) })
+    await Promise.all([pending, duplicate])
+    harness.render()
+    const formUrl = 'https://awilliams.activehosted.com/f/90'
+    assert.deepEqual(opened, changeAccount ? [] : [formUrl])
+    assert.equal(nodes(harness.tree, node => node.props.href === formUrl).length, changeAccount ? 0 : 1)
+    assert.equal(nodes(harness.tree, node => node.props.role === 'alert').length, 0)
+    assert.equal(harness.sideEffects.requests.length, 1)
+    if (changeAccount) assert.equal(nodes(harness.tree, node => node.props.type === 'checkbox')[0].props.checked, false)
+  }
 })
 
 test('welcome never presents the Free lifecycle choice for signed-out, loading, paid, or unknown plans', async () => {
@@ -417,10 +492,11 @@ test('welcome treats 202, 204, malformed, and failed consent responses as unreco
   ]
 
   for (const responder of responses) {
+    const opened = []
     const harness = createHarness('../app/welcome/WelcomeActivation.tsx', 'WelcomeActivation', {
       isAuthenticated: true,
       planUid: 'L9nbKV9Z',
-    })
+    }, { open: url => opened.push(url) })
     harness.setConversionResponder(responder)
     harness.render({ isNewUser: false })
     await harness.settle()
@@ -433,7 +509,9 @@ test('welcome treats 202, 204, malformed, and failed consent responses as unreco
 
     assert.equal(nodes(harness.tree, node => node.props.role === 'status').length, 0)
     assert.equal(nodes(harness.tree, node => node.props.role === 'alert').length, 1)
-    assert.match(content(harness.tree), /Nothing was changed/i)
+    assert.match(content(harness.tree), /could not confirm that your request was saved/i)
+    assert.deepEqual(opened, [])
+    assert.equal(nodes(harness.tree, node => node.props.href === 'https://awilliams.activehosted.com/f/90').length, 0)
     checkbox = nodes(harness.tree, node => node.type === 'input' && node.props.type === 'checkbox')[0]
     assert.equal(checkbox.props.checked, true, 'the member can retry without the UI claiming success')
   }
@@ -441,9 +519,10 @@ test('welcome treats 202, 204, malformed, and failed consent responses as unreco
 
 test('saved signup and welcome requests proceed to explicit confirmation without a second request', async () => {
   for (const source of ['signup', 'welcome']) {
+    const opened = []
     const harness = createHarness('../app/welcome/WelcomeActivation.tsx', 'WelcomeActivation', {
       isAuthenticated: true, planUid: 'L9nbKV9Z',
-    })
+    }, { open: url => opened.push(url) })
     harness.setStatusResponder(async () => ({ status: 200, json: async () => ({
       status: 'recorded', recorded: true, source, confirmationRequired: true,
     }) }))
@@ -454,6 +533,7 @@ test('saved signup and welcome requests proceed to explicit confirmation without
     assert.equal(nodes(harness.tree, node => node.type === 'input' && node.props.type === 'checkbox').length, 0)
     assert.equal(nodes(harness.tree, node => node.type === 'a' && node.props.href === 'https://awilliams.activehosted.com/f/90').length, 1)
     assert.equal(harness.sideEffects.requests.length, 0, 'status read cannot send or write consent')
+    assert.deepEqual(opened, [], 'status read never opens an external form')
     assert.equal(harness.sideEffects.statusReads.length, 1)
     assert.equal(harness.sideEffects.statusReads[0].options.method, 'GET')
     assert.equal(harness.sideEffects.statusReads[0].options.credentials, 'same-origin')

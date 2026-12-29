@@ -172,3 +172,41 @@ test('a later page failure keeps event coverage partial and unavailable',async()
   const r=await query.readConversionReportEvents(fake,window.startDate,window.endDate)
   assert.equal(r.error,true);assert.equal(r.resultsLimited,true)
 })
+
+test('only the linked signup supplies the original channel through a later checkout', () => {
+  const rows = [
+    event('signup_started','09:00',{member_uid:null,member_email:null,utm_source:'old'}),
+    event('signup_started','09:55',{member_uid:null,member_email:null,utm_source:'late',event_data:{first_utm_source:'youtube'}}),
+    event('signup_completed','10:00',{anonymous_id:null,source:'outseta',source_page:'outseta_webhook'}),
+    event('signup_completed','10:01',{utm_source:'onboarding'}),
+    event('signup_attribution_linked','10:02',{event_data:{startId:'signup_started09:55',first_referrer:'google'}}),
+    event('checkout_handoff','10:05',{utm_source:'other'}),
+  ]
+  const result = funnel.buildConversionFunnel(rows)
+  assert.equal(result.cohortSize,1)
+  assert.equal(result.cohortMembers[0].source,'youtube')
+  assert.equal(result.cohortMembers[0].campaignSource,'youtube')
+  rows[1].event_data = {}
+  const organic = funnel.buildConversionFunnel(rows)
+  assert.equal(organic.cohortMembers[0].source,'google')
+  assert.equal(organic.attributionCoverage.campaignKnown,0)
+  rows[4].event_data.first_referrer = undefined
+  assert.equal(funnel.buildConversionFunnel(rows).attributionCoverage.unknown,1)
+  rows[4].event_data.first_referrer = 'google'
+  rows.push(event('pricing_view','10:06',{member_uid:'other',member_email:null}))
+  assert.equal(funnel.buildConversionFunnel(rows).attributionCoverage.unknown,1)
+})
+
+test('a refused anonymous signup cannot be linked by a later login or stale visit', () => {
+  for (const start of [
+    event('signup_started','09:55',{event_data:{signupLinkRequired:true}}),
+    event('signup_started','06:55'),
+  ]) {
+    const r = funnel.buildConversionFunnel([
+      { ...start, member_uid:null, member_email:null, utm_source:'youtube' },
+      event('signup_completed','10:00',{source:'outseta'}),
+      event('directory_viewed','10:10'),
+    ])
+    assert.equal(r.attributionCoverage.unknown,1)
+  }
+})

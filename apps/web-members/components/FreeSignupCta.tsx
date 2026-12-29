@@ -1,6 +1,6 @@
 'use client'
 
-import type { MouseEvent } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { useAuth } from '@/components/auth-provider'
 import { trackJoinFreeClick, trackSignupStarted } from '@/lib/ac-events'
@@ -8,6 +8,31 @@ import { PLAN_UIDS } from '@/lib/plan-config'
 
 // Match the existing hosted-registration fallback in PricingInteractions.
 const FREE_SIGNUP_URL = `https://nested-objects.outseta.com/auth?widgetMode=register&planUid=${PLAN_UIDS.FREE}&skipPlanOptions=true`
+
+// These pages already gate registration to anonymous visitors. Keep the
+// server-rendered links usable before hydration and with analytics blocked.
+type HostedSignupLinkProps = { children: ReactNode; className: string } & (
+  | { placement: 'company_guide' }
+  | { placement: 'jobs'; href: string }
+)
+
+export function HostedSignupLink(props: HostedSignupLinkProps) {
+  const track = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.defaultPrevented) return
+    // Jobs selects a plan family, so the eventual plan is unknown here.
+    try { trackSignupStarted(props.placement === 'company_guide' ? 'Free' : undefined) } catch { /* Keep navigation native. */ }
+  }
+  return (
+    <a
+      href={props.placement === 'company_guide' ? FREE_SIGNUP_URL : props.href}
+      className={props.className}
+      onClick={event => { if (event.button === 0) track(event) }}
+      onAuxClick={event => { if (event.button === 1) track(event) }}
+    >
+      {props.children}
+    </a>
+  )
+}
 
 type FreeSignupCtaProps = {
   placement: 'home_hero' | 'home_mobile' | 'home_starter' | 'home_final' | 'site_header'

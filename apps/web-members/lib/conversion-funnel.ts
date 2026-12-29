@@ -121,12 +121,37 @@ function getSource(row: ConversionEventRow) {
 }
 
 function signupAttribution(signup: ConversionEventRow, events: ConversionEventRow[], signupTime: number) {
+  // Only use the precise pre-registration event selected by the server.
+  // An ambiguous browser's anonymous start is absent from this actor's events.
+  const link = events.find(row => row.event_name === 'signup_attribution_linked')
+  if (link) {
+    const start = events.find(row => row.event_name === 'signup_started'
+      && row.id === link.event_data?.startId && row.anonymous_id === link.anonymous_id
+      && !row.member_uid && !row.member_email && Date.parse(row.occurred_at) <= signupTime)
+    if (start) {
+      const first = start.event_data?.first_utm_source
+      const referrer = link.event_data?.first_referrer
+      const campaignSource = typeof first === 'string' && first ? first : null
+      const source = campaignSource || (typeof referrer === 'string' && referrer) || 'Direct / unknown'
+      return { source, basis: source === 'Direct / unknown' ? 'unknown' as const : 'linked_pre_signup' as const, campaignSource }
+    }
+    // If the exact match disappeared or became ambiguous, do not substitute
+    // a different visit or post-registration email for it.
+    return { source: 'Direct / unknown', basis: 'unknown' as const, campaignSource: null }
+  }
+  // Current anonymous starts must be proved by the server link above. Do
+  // not infer a join from an unrelated login or substitute an earlier visit.
+  if (events.some(row => row.event_name === 'signup_started' && !row.member_uid && !row.member_email
+    && row.event_data?.signupLinkRequired === true && Date.parse(row.occurred_at) <= signupTime)) {
+    return { source: 'Direct / unknown', basis: 'unknown' as const, campaignSource: null }
+  }
   const browserSignup = events.find(row => row.event_name === 'signup_completed'
     && Date.parse(row.occurred_at) <= signupTime + 5 * 60 * 1000 && getSource(row) !== 'Direct / unknown')
   if (browserSignup) return { source: getSource(browserSignup), basis: 'signup' as const, campaignSource: browserSignup.utm_source || null }
   // Only activity observed before account creation can establish acquisition.
   // A later onboarding-email campaign must not become the signup source.
   const beforeSignup = events.filter(row => Date.parse(row.occurred_at) <= signupTime
+    && (row.member_uid || row.member_email || signupTime - Date.parse(row.occurred_at) <= 2 * 60 * 60_000)
     && ['signup_started', 'join_free_click', 'pricing_view', 'pricing_cta_click'].includes(row.event_name))
   const attributed = beforeSignup.find(row => typeof row.event_data?.first_utm_source === 'string' && row.event_data.first_utm_source)
     || beforeSignup.find(row => row.utm_source || row.event_data?.signup_source || row.source)

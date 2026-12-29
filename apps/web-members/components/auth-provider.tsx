@@ -9,7 +9,7 @@ import React, {
   useState,
 } from 'react'
 import { usePathname } from 'next/navigation'
-import { trackOutsetaModalOpen, trackSignupStarted } from '@/lib/ac-events'
+import { clearSignupJourney, trackOutsetaModalOpen, trackSignupStarted } from '@/lib/ac-events'
 import { isDirectoryPassPlanUid, PLAN_UIDS } from '@/lib/plan-config'
 
 type JwtPayload = {
@@ -466,6 +466,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const logout = async () => {
+    clearSignupJourney()
     try {
       // Clear server session (httpOnly cookie)
       await fetch('/api/auth/session', { method: 'DELETE' })

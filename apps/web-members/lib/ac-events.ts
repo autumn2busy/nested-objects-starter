@@ -22,6 +22,64 @@ type EventData = Record<string, any>
 const ANONYMOUS_ID_KEY = 'nested_objects_anonymous_id'
 const SESSION_ID_KEY = 'nested_objects_conversion_session_id'
 
+// A hosted signup may return in a different tab. Keep only a short-lived
+// pointer to the anonymous receipt. No email, referrer, cookie or token here.
+const PENDING_SIGNUP = 'nested_objects_pending_signup_v1'
+const PENDING_TTL = 48 * 60 * 60 * 1000
+
+function rememberSignup(eventId: string, anonymousId: string, sessionId: string, startedAt: number) {
+    try {
+        const previous = window.localStorage.getItem(PENDING_SIGNUP)
+        if (previous) {
+            const old = JSON.parse(previous)
+            // Concurrent signups in different tabs share localStorage. Don't
+            // pick a winner if their separate sessions overlap.
+            if (old.anonymousId === anonymousId && old.sessionId !== sessionId &&
+                startedAt - old.startedAt < PENDING_TTL) {
+                window.localStorage.setItem(PENDING_SIGNUP, JSON.stringify({ anonymousId, startedAt, ambiguous: true }))
+                return
+            }
+        }
+        window.localStorage.setItem(PENDING_SIGNUP, JSON.stringify({ eventId, anonymousId, sessionId, startedAt }))
+    } catch { /* A visitor can still register without browser storage. */ }
+}
+
+export function clearSignupJourney() {
+    for (const [storage, keys] of [
+        ['localStorage', [PENDING_SIGNUP, ANONYMOUS_ID_KEY, 'ac_utm_last_touch']],
+        ['sessionStorage', [SESSION_ID_KEY, 'ac_utm_first_touch', 'ac_utm_last_touch']],
+    ] as const) {
+        try { for (const key of keys) window[storage].removeItem(key) } catch { /* Storage may be unavailable. */ }
+    }
+}
+
+export async function linkPendingSignup(): Promise<'done' | 'retry'> {
+    try {
+        const raw = window.localStorage.getItem(PENDING_SIGNUP)
+        if (!raw) return 'done'
+        const clear = () => {
+            if (window.localStorage.getItem(PENDING_SIGNUP) === raw) window.localStorage.removeItem(PENDING_SIGNUP)
+        }
+        const { eventId, anonymousId, startedAt } = JSON.parse(raw)
+        const age = Date.now() - startedAt
+        if (!Number.isFinite(age) || age < 0 || age > PENDING_TTL ||
+            typeof eventId !== 'string' || !/^event:[a-z0-9-]{10,100}$/i.test(eventId) ||
+            !anonymousId || window.localStorage.getItem(ANONYMOUS_ID_KEY) !== anonymousId) {
+            clear()
+            return 'done'
+        }
+        const response = await fetch('/api/signup-attribution', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ eventId, anonymousId }),
+        })
+        if (response.status === 204 || response.status === 400) clear()
+        if (response.status === 202 || response.status === 401 || response.status >= 500) return 'retry'
+    } catch { return 'retry' }
+    return 'done'
+}
+
 function createClientId(prefix: string): string {
     const randomPart = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
@@ -77,6 +135,9 @@ export function trackEvent(eventName: string, eventData?: EventData): void {
     const sessionId = getStoredId('sessionStorage', SESSION_ID_KEY, 'session')
     const occurredAt = new Date().toISOString()
     const clientEventId = createClientId('event')
+    if (eventName === 'signup_started' && !isVerificationTraffic(payload)) {
+        rememberSignup(clientEventId, anonymousId, sessionId, Date.parse(occurredAt))
+    }
 
     // Correlated checkout diagnostics stay in the private first-party ledger.
     // Do not expand marketing-provider configuration or leak correlation IDs.
@@ -111,6 +172,7 @@ export function trackGa4Event(eventName: string, eventData?: EventData): void {
     const acquisitionEvent = ['pricing_view', 'pricing_cta_click', 'join_free_click', 'signup_started',
         'upgrade_clicked', 'upgrade_started', 'outseta_modal_open', 'paywall_hit'].includes(eventName)
     const payload = acquisitionEvent ? acquisitionGa4Data(eventData) : cleanEventData(eventData)
+    delete payload.first_referrer
 
     if (typeof window.gtag === 'function') {
         window.gtag('event', eventName, acquisitionEvent ? { ...payload, send_to: 'G-NCQC8C8V6J' } : payload)
