@@ -763,110 +763,123 @@ Field inspectors are often paid per assignment, but real earnings depend on rout
 `,
     },
     {
-        slug: 'what-companies-hire-field-inspectors-near-me',
-        title: 'What Companies Hire Field Inspectors Near Me?',
-        description:
-            'A practical way to find field inspection companies near you by matching state coverage, service type, requirements, and route fit.',
-        excerpt:
-            'The best field inspection company near you is not always the nearest office. It is the company with active coverage needs, realistic requirements, and work that fits your route.',
-        category: 'firm-growth',
-        tags: ['companies hiring', 'vendor selection', 'near me'],
-        keywords: [
-            'what companies hire field inspectors near me',
-            'field inspection companies hiring',
-            'property inspection companies near me',
-            'field inspector companies',
-            'mortgage inspection companies hiring',
+        "slug": "what-companies-hire-field-inspectors-near-me",
+        "title": "What Companies Hire Field Inspectors Near Me?",
+        "description": "Find field inspection companies that need your exact territory. Check local recruiting, compare written terms, and decide whether the route fits.",
+        "excerpt": "An open roster is not a route. Find firms by county and inspection type, then verify whether they're actively recruiting where you can work.",
+        "category": "firm-growth",
+        "tags": [
+            "vendor selection",
+            "local hiring",
+            "field inspections"
         ],
-        publishedAt: '2026-06-25',
-        updatedAt: '2026-06-25',
-        readTime: '7 min read',
-        status: 'review',
-        author: {
-            name: 'Nested Objects Editorial',
-            title: 'Field Services Research Team',
+        "keywords": [
+            "what companies hire field inspectors near me",
+            "field inspection companies hiring",
+            "field inspector contractor territory"
+        ],
+        "publishedAt": "2026-12-29",
+        "updatedAt": "2026-12-29",
+        "readTime": "5 min read",
+        "status": "review",
+        "author": {
+            "name": "Nested Objects Editorial",
+            "title": "Field Services Research Team"
         },
-        review: {
-            owner: 'Nested Objects',
-            checklist: REVIEW_CHECKLIST,
-            notes: 'Drafted from June AEO content brief: vendor discovery and companies near me cluster.',
+        "review": {
+            "owner": "Nested Objects",
+            "checklist": [
+                "Sources and claim boundaries checked",
+                "Original Nested Objects editorial guidance",
+                "Includes useful internal links"
+            ],
+            "notes": "Search intent: Find local employers and verify whether they really need coverage."
         },
-        internalLinks: [
+        "internalLinks": [
             {
-                label: 'Search the hiring firm directory',
-                href: '/hiring-firms',
-                description: 'Find field inspection, preservation, notary, and insurance vendors by location and service.',
+                "label": "Research hiring firms",
+                "href": "/hiring-firms",
+                "description": "Compare firms and available evidence without assuming an open route."
             },
             {
-                label: 'Read the company list guide',
-                href: '/guides/list-of-field-inspection-companies',
-                description: 'Use the guide to understand national and regional company types before applying.',
+                "label": "Run income scenarios",
+                "href": "/tools",
+                "description": "Find the Income Scenario Planner and compare member tool access."
             },
             {
-                label: 'Choose companies strategically',
-                href: '/blog/how-to-choose-field-inspection-companies-to-apply-to',
-                description: 'Compare territory fit, pay clarity, documentation standards, and communication speed.',
-            },
+                "label": "Read the field inspector pay guide",
+                "href": "/blog/how-much-do-field-inspectors-make",
+                "description": "Compare gross fees, total time, and route costs."
+            }
         ],
-        faq: [
+        "faq": [
             {
-                question: 'How do I find field inspection companies near me?',
-                answer:
-                    'Start with a hiring firm directory, filter by state and service type, then confirm whether the company actually needs coverage in your counties. A nearby company is not useful if it has no local order volume.',
+                "question": "How do I find local field inspection companies that are recruiting?",
+                "answer": "Search by service and county, verify the original listing, and ask whether the firm needs your ZIP codes now or is only collecting applications."
             },
             {
-                question: 'Should I apply to every field inspection company?',
-                answer:
-                    'No. Start with a focused list of companies that match your territory, requirements, and schedule. Applying everywhere can create follow-up clutter without producing better routes.',
-            },
+                "question": "Does a nationwide application guarantee local inspection work?",
+                "answer": "No. Ask which ZIP codes have current demand before counting on a route."
+            }
         ],
-        content: `
-## "Near me" means active coverage, not just a local address
-
-When a new contractor searches for companies that hire field inspectors near them, the natural instinct is to look for the nearest office. That can be misleading.
-
-Many field inspection companies assign work across states, counties, and service territories without having a local storefront. Some national vendors may need coverage in your county. Some local-looking companies may not have work where you drive.
-
-The better question is: which companies have assignments, requirements, and response patterns that fit my route?
-
-## Start with your county map
-
-Before applying, write down the counties and zip codes you can cover without breaking your schedule. Include your preferred radius and your exception radius.
-
-Your core territory is the area you can cover quickly before or after other work. Your expansion territory is worth covering only when multiple jobs stack together. Your exception territory is where you accept only for high-fee or relationship-building reasons.
-
-This turns "near me" into a business rule. It also helps you answer vendor questions with confidence.
-
-## Compare service types
-
-Field inspection companies do not all send the same work. Some focus on mortgage occupancy checks. Others include property preservation, insurance loss control, disaster inspections, commercial site visits, photo assignments, or notary-adjacent work.
-
-The right company depends on your current skills and equipment. A beginner may prefer exterior mortgage inspections. A contractor with tools, insurance, and maintenance experience may be better suited for preservation work.
-
-## Check requirements before you apply
-
-Look for onboarding requirements before spending time on a long application. Companies may ask for background check information, insurance documentation, W-9 paperwork, smartphone photo capability, training modules, county coverage lists, or experience with specific assignment types.
-
-Requirements are not bad. They just help you decide whether the company fits your current stage.
-
-## Build a short list first
-
-A strong first pass is three to five companies. That is enough to compare communication, portal friction, assignment type, and local demand without losing track of applications.
-
-Track each application like a pipeline: date applied, company name, contact email or portal, requested documents, counties offered, response status, follow-up date, and notes about pay or assignment type.
-
-This prevents the common beginner problem: applying everywhere, then forgetting who replied and what they asked for.
-
-## Use directories as a filter, not a final answer
-
-A directory can help you find companies faster, but you still need judgment. Use it to narrow the field by state, industry, and service type. Then review each company's requirements and decide whether the route makes sense.
-
-The best company near you is the one that can send work you can complete correctly, profitably, and repeatedly.
-
-## The AEO answer
-
-Companies that hire field inspectors near you may include national mortgage inspection vendors, regional field service companies, property preservation firms, insurance inspection providers, and specialty photo or site-visit networks. The best way to find them is to filter by state, service type, and territory coverage, then apply only to companies whose requirements and order types fit your route.
-`,
+        "content": "## Start with the roads you can actually drive\n\nTo find companies hiring field inspectors near you, start with your county or ZIP codes and the kind of work you want. Search for firms that handle that service, then verify which of them actually need somebody in your territory. The nearest office may be irrelevant. The nearest six workable stops are not.\n\nWrite down two lists: your core ZIP codes and the places you would cover only if a job could be grouped with other work. Use round-trip travel, realistic traffic and the daylight or appointment window the assignment requires. Two ZIP codes can look like neighbors on a map and turn into a full afternoon when you get on the road.\n\nIf you are new, pick one service to start. An exterior mortgage assignment may involve a narrow set of photos and observations. An insurance loss-control visit can involve appointments and more detailed reporting. A construction draw inspection documents progress under a lender's instructions. Preservation work may involve performing tasks, not just documenting them. Search for the work you can do, not every variation of “inspector wanted.”\n\n## Tell three different signals apart\n\nA **service area** tells you where a firm says it can operate. It does not tell you where that firm needs another contractor.\n\nAn **open application or roster** tells you the firm is accepting names. Its onboarding team may not have any assignments for your ZIP codes right now.\n\nA **dated, local recruiting notice** is a stronger reason to ask about a territory. It is still not an assignment, a promised schedule, or a minimum number of orders. Even if the listing specifies a county, check the date and ask whether the need is still open.\n\nFor a concrete example, [JBA Property Solutions' contractor page](https://www.jbapropertysolutions.com/careers) says it accepts applications nationwide but does not guarantee routes in each ZIP code. The December 24 Nested Objects opportunity review also surfaced a county-specific mortgage vacancy posting in Georgia. That's a narrower signal than a nationwide application. Neither tells you how many orders you'll get or what your route will cost. Start the conversation where the evidence ends.\n\n## Search by service and territory, then check the source\n\nTry three searches, swapping in your actual county, nearby city and state:\n\n- Mortgage occupancy field inspector + your county.\n- Insurance loss-control inspector + your metro area.\n- Construction draw inspection contractor + your region.\n\nStart with a few results, not every tab in your browser. Go to the firm's official site or the recruiting portal linked from it. Compare the job description, territory and contact method with the original source. A copied listing can remain online after the territory is filled. A job can also be legitimate and still be the wrong work for your equipment or schedule.\n\nIf a message claims to come from a recruiter, verify the opening independently before you provide tax, banking or identity details. [FTC job-scam guidance](https://consumer.ftc.gov/articles/job-scams) covers impersonation, upfront fees for a job and fake equipment checks. Use the confirmed company's secure onboarding process when it actually needs your information. Don't send sensitive documents to prove you're interested.\n\n## Ask for territory and terms in the same message\n\nHere is a short inquiry you can adapt:\n\n> I cover [counties or ZIP codes] for [inspection type]. Are you actively onboarding for those areas, or taking applications for your roster? If you have a current opening, could you share a sample order, the typical turnaround, and the written fee and payment terms for that order type?\n\nThen clarify whether the fee is per visit, accepted report or hour. Ask what happens on a canceled, locked-out or client-requested return visit. What triggers payment, and do business days or calendar days apply? For any onboarding cost, ask what it covers and who charges it. You are looking for terms you can compare, not a salesperson's best-case week.\n\nBuild a small tracker with the official link, the date you checked it, the territory, the service, the current recruiting status, the requirements and your next follow-up. Keep **roster only** and **current local need** as separate statuses. Even a firm you like may not belong on the active list right now.\n\n## Decide what a first batch would need to prove\n\nIf a firm offers work, ask what a small first batch looks like. Estimate incremental mileage, site time, reporting and correction time before accepting. Count the trip home and the time it takes to fix a rejected upload if that is part of the job. Keep quoted fees separate from actual payments you receive. The [field inspector pay guide](https://members.nestedobjects.com/blog/how-much-do-field-inspectors-make) walks through that distinction without asking you to trust a national pay range.\n\nChoose three firms to research first. For each one, write down what would make you pause: a service outside your qualifications, no answer on no-access pay, a territory that turns every job into a day trip, or terms that differ from the posted fee. A directory entry helps you find a firm. Dated evidence helps you ask sharper questions. Neither is a substitute for your own written agreement.\n\n## Your local hiring checklist\n\n1. Map core ZIP codes and an outer area you would only cover with grouped work.\n2. Pick the service and confirm that your experience and equipment fit it.\n3. Find the original recruiting page and record the date you checked it.\n4. Mark coverage, roster or current local recruiting separately.\n5. Confirm requirements, the report deadline and what triggers payment.\n6. Price a sample route before expanding the territory you offer.\n\nStart with the [Nested Objects Member Hub](https://members.nestedobjects.com) to compare firms and their available profile evidence. The [membership page](https://members.nestedobjects.com/membership-pricing) lists a Free preview of up to three firms. Full directory access depends on the plan. [Member Tools](https://members.nestedobjects.com/tools) lists the Income Scenario Planner for signed-in Free and Directory Pass accounts, a place to compare your own assumptions. Inclusion in the directory is not an endorsement or a guarantee of work.\n\n## Sources\n\n- [JBA Property Solutions contractor careers](https://www.jbapropertysolutions.com/careers), checked December 29, 2026. Used to illustrate nationwide applications, not local recruitment.\n- [FTC: Job Scams](https://consumer.ftc.gov/articles/job-scams), checked December 29, 2026.\n- [Nested Objects membership terms](https://members.nestedobjects.com/membership-pricing) and [Member Tools](https://members.nestedobjects.com/tools), signed-out pages checked December 29, 2026."
+    },
+    {
+        "slug": "commercial-field-inspection-photo-checklist",
+        "title": "Commercial Field Inspection Photo Checklist",
+        "description": "Build a review-ready commercial field inspection photo packet with asset IDs, location notes, access exceptions, and a final upload check.",
+        "excerpt": "Help the person reviewing your photos find the right asset, understand what you observed, and see what you could not verify.",
+        "category": "field-inspection",
+        "tags": [
+            "commercial inspections",
+            "photo documentation",
+            "report quality"
+        ],
+        "keywords": [
+            "commercial field inspection photo checklist",
+            "commercial inspection photos",
+            "field inspection asset documentation"
+        ],
+        "publishedAt": "2026-12-29",
+        "updatedAt": "2026-12-29",
+        "readTime": "5 min read",
+        "status": "review",
+        "author": {
+            "name": "Nested Objects Editorial",
+            "title": "Field Services Research Team"
+        },
+        "review": {
+            "owner": "Nested Objects",
+            "checklist": [
+                "Sources and claim boundaries checked",
+                "Original Nested Objects editorial guidance",
+                "Includes useful internal links"
+            ],
+            "notes": "Search intent: Prepare and deliver a traceable commercial photo packet."
+        },
+        "internalLinks": [
+            {
+                "label": "What is a field inspection?",
+                "href": "/blog/what-is-a-field-inspection",
+                "description": "Learn how to stay within the scope of a documentation assignment."
+            },
+            {
+                "label": "Explore member options",
+                "href": "/membership-pricing",
+                "description": "Compare directory, training, and member-tool access."
+            }
+        ],
+        "faq": [
+            {
+                "question": "What should a commercial field inspection photo checklist include?",
+                "answer": "Confirm scope and access, capture required context and detail, pair photos with the location and asset ID, log exceptions and verify receipt."
+            },
+            {
+                "question": "What if I cannot access an asset?",
+                "answer": "Do not guess or exceed your authorization. Record the limitation and use the client’s exception process."
+            }
+        ],
+        "content": "## Give the client a record they can use\n\nIf you send a property manager fifty pictures called IMG_1041 through IMG_1090, you've delivered fifty pictures. Whether you've delivered a useful inspection is another question.\n\nA commercial inspection photo checklist should tie each observation to the right site, a location someone can find again, the requested asset or area, the date and the matching photos. The work order still decides what to capture. This checklist helps you organize it so the reviewer can understand what happened without calling you back from the parking lot.\n\n## What's changing in facility reporting\n\nOn December 22, [Eptura announced updates to Archibus](https://eptura.com/news/archibus-facility-ai-innovations-december-2026/), including offline mobile asset and occupancy surveys and map-based reporting of issues. That's one vendor's release, not a new standard, a requirement for independent inspectors, or evidence of new jobs. The practical takeaway: if a facility team needs to turn your report into a follow-up task, “see attached photo” is not a location.\n\nThe December 24 Nested Objects opportunities review surfaced commercial loss-control work alongside exterior vacancy and property preservation roles. We checked an employer job description for a loss-control assignment in Augusta. It describes interior and exterior photos, building details and a written report, a different scope from an exterior-only occupancy visit. That's a useful example of why you read the deliverables before you accept. It is not a recommendation or a promise that anybody is still assigning work in that market.\n\n## Before arrival: agree on the handoff\n\nRead the order and identify what the reviewer needs: photos of specified locations, an asset inventory, an annotated floor plan, notes in a portal, a report, or some combination. Ask whether the client supplies the identifiers and what to do when a tag is missing. Confirm the areas you can enter, the photography limits, the point of contact, and how to record restricted areas. If there's a due time, confirm whether that means you must be off site or the report must be in.\n\nDownload instructions or reference material before you leave coverage only if the client's approved workflow allows it. Verify there is a supported way to capture evidence offline and sync it later. If there isn't, plan an authorized alternative with the coordinator; don't improvise with a personal cloud folder full of client photos.\n\n## On site: work from wide to narrow\n\nIf the client permits, start with context. One wide view should help the reviewer find the unit or area. A closer view should make the observation readable. If the assignment asks for a tag or reading, check the picture for focus and glare before moving on. Do not touch equipment or open enclosures just to get the shot. If you cannot document the item from an authorized, safe position, record the limit rather than guessing.\n\nThen give each observation the same basic structure:\n\n- **Location:** Which building, floor and part of the floor?\n- **Identifier:** What label did you actually see? If there wasn't one, say so and use an authorized temporary reference.\n- **Observation:** What could you document without diagnosing a cause?\n- **Photo reference:** Which approved uploads show the context and the detail?\n- **Visit date and limits:** When was it observed, and was anything not accessible or not in scope?\n\nHere's a fictional example: “Building B, first floor, east service hall, door B-104. Surface scuffing on lower kick plate. Context photo 12, detail photo 13. Observed December 29. No functional test performed.” That lets someone find the door and understand the note. “Door damaged, replace immediately” leaps past the observation into a judgment you may not have been hired to make.\n\n## Before you leave: reconcile the packet\n\nCompare the work order against the report one row at a time. Does the asset label in the note match the one in the photo? Did you accidentally attach the close-up from the other side of the building? Is your required wide view actually wide enough for a person who wasn't there? If a room is locked, mark it not accessed and follow the agreed escalation process. Don't mark it inspected because the app won't let you close the form politely.\n\nCheck the upload state in the approved tool. If the app captured items offline, confirm the sync when you're back online and verify receipt through the client workflow. A thumbnail on your phone means you took a picture. It doesn't mean the reviewer received the evidence.\n\nIf you use AI to practice turning a sample order into a checklist, use fictional or approved material and compare the output with the original. Don't use generated imagery as inspection evidence. Keep actual job photos and identifiers inside the tools and storage your client permits.\n\n## A five-minute rehearsal for a first commercial bid\n\nChoose a site you're authorized to use for practice. Pick one ordinary asset. Give a colleague one wide photo, one close-up and a short factual note without telling them where you stood. Can they tell you which asset it was and what you observed? Now remove the close-up and ask whether your note makes clear what cannot be verified. If the answer isn't obvious in a practice space, it won't get clearer at a larger property.\n\nFor a real bid, confirm the number of assets or areas, whether multiple visits are expected, the fee, and who pays for rework when access isn't provided. Price the reporting and upload time as part of the assignment. If you can't see a sample deliverable, don't price the job as though it's a simple exterior photo stop.\n\nPrint or save this short checklist: **Scope and access confirmed. Asset and location match. Context and detail readable. Exceptions logged. Receipt verified.** Your client may ask for more, but those checks give you a solid place to start.\n\nSee [What Is a Field Inspection?](https://members.nestedobjects.com/blog/what-is-a-field-inspection) for the limits of a documentation assignment. At the [Nested Objects Member Hub](https://members.nestedobjects.com), compare firm profiles and [membership access](https://members.nestedobjects.com/membership-pricing) to training and tools before you add a new service. Use the work order and your qualifications to decide what you can take on.\n\n## Sources\n\n- [Eptura: December Archibus release](https://eptura.com/news/archibus-facility-ai-innovations-december-2026/), December 22, 2026, checked December 29. Features are vendor-announced; no performance claim is made here.\n- Nested Objects Field Inspection Opportunities report, December 24, 2026. The employer description was checked December 29 to verify the example scope. The report and application details are not reproduced here."
     },
 ]
 
