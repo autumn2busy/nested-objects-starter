@@ -4,8 +4,11 @@ import fs from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 const migration=fs.readFileSync(new URL('../../../supabase/migrations/20261103170434_firm_customer_profiles.sql',import.meta.url),'utf8')
 const profile={legalName:'Fixture Firm',displayName:'Fixture',website:'https://example.test',address:'',primaryContactName:'Fixture Contact',primaryContactEmail:'fixture@example.test',serviceZips:['30301'],inspectionTypes:['Occupancy'],requirements:'Exterior only'}
+const accessCheck=fs.readFileSync(new URL('../../../supabase/validation/20261103170434_firm_customer_profiles.sql',import.meta.url),'utf8')
+const results=async()=> (await db.query(accessCheck)).rows
 const db=new PGlite()
 await db.exec('create role anon; create role authenticated; create role service_role bypassrls;')
+assert.deepEqual((await results()).map(row => row.passed), Array(5).fill(false))
 await db.exec(migration)
 const read=(account,person,primary)=>db.query('select public.read_firm_customer_profile($1,$2,$3) as result',[account,person,primary]).then(x=>x.rows[0].result)
 const save=(account,person,revision,value=profile,primary=true)=>db.query('select public.save_firm_customer_profile($1,$2,$3,$4,$5::jsonb) as result',[account,person,primary,revision,JSON.stringify(value)]).then(x=>x.rows[0].result)
@@ -75,5 +78,25 @@ test('private profile persistence, tenant isolation, revocation and audit privil
     const counts=(await db.query("select (select count(*)::int from public.firm_customer_accounts where outseta_account_uid='account4') as companies,(select count(*)::int from public.firm_customer_memberships m join public.firm_customer_accounts a on a.id=m.firm_id where a.outseta_account_uid='account4') as members,(select count(*)::int from public.firm_customer_profile_events e join public.firm_customer_accounts a on a.id=e.firm_id where a.outseta_account_uid='account4') as events")).rows[0]
     assert.deepEqual(counts,{companies:1,members:1,events:1})
   })
+})
+
+test('catalog check catches extra grants, exposed tables and ambiguous functions without reading profiles', async () => {
+  await db.exec('reset role')
+  const baseline = await results()
+  assert.equal(baseline.length, 5)
+  assert.deepEqual(baseline.filter(row => !row.passed), [])
+  await db.exec('begin')
+  try {
+    await db.exec(`
+      grant select(profile) on public.firm_customer_accounts to authenticated;
+      alter table public.firm_customer_memberships no force row level security;
+      grant execute on function public.save_firm_customer_profile(text,text,boolean,integer,jsonb) to public;
+      create function public.read_firm_customer_profile(text) returns integer language sql as 'select 1';
+    `)
+    assert.deepEqual((await results()).filter(row => row.passed).map(row => row.object_name), ['firm_customer_profile_events'])
+  } finally {
+    await db.exec('rollback')
+  }
+  assert.deepEqual(await results(), baseline)
 })
 test.after(async()=>db.close())

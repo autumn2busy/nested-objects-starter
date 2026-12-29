@@ -5,6 +5,7 @@ on:
     paths:
       - 'apps/web-firms/**'
       - 'supabase/migrations/*firm_customer_profiles.sql'
+      - 'supabase/validation/*firm_customer_profiles.sql'
       - '.github/workflows/firm-customer-profile.yml'
 
 permissions:

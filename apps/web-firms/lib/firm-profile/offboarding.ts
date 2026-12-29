@@ -1,4 +1,5 @@
 import 'server-only'
+import { holdConnection } from './configuration'
 
 export const FIRM_OFFBOARDING_UID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 export type FirmOffboardingAccess = 'allowed' | 'blocked' | 'unavailable'
@@ -10,41 +11,8 @@ export function isFirmOffboardingUid(value: unknown): value is string {
   return typeof value === 'string' && FIRM_OFFBOARDING_UID_PATTERN.test(value)
 }
 
-function isLegacyServiceRoleKey(key: string): boolean {
-  const parts = key.split('.')
-  if (parts.length !== 3 || parts.some(part => !part)) return false
-  try {
-    const payload: unknown = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
-    return typeof payload === 'object' && payload !== null && (payload as { role?: unknown }).role === 'service_role'
-  } catch {
-    return false
-  }
-}
-
-function configuration(): { origin: string; key: string } | null {
-  const origin = process.env.FIRM_OFFBOARDING_SUPABASE_URL
-  const key = process.env.FIRM_OFFBOARDING_SUPABASE_SERVICE_ROLE_KEY
-  if (!origin || !key || key.length > 8192 || /\s/.test(key) || !isLegacyServiceRoleKey(key)) return null
-
-  try {
-    const parsed = new URL(origin)
-    if (
-      parsed.protocol !== 'https:' ||
-      parsed.origin !== origin ||
-      parsed.username ||
-      parsed.password ||
-      parsed.port ||
-      !/^[a-z0-9]+\.supabase\.co$/i.test(parsed.hostname)
-    ) return null
-  } catch {
-    return null
-  }
-
-  return { origin, key }
-}
-
 export async function readFirmOffboardingAccess(subject: FirmOffboardingSubject): Promise<FirmOffboardingAccess> {
-  const configured = configuration()
+  const configured = holdConnection()
   const hasAccountContext = subject.accountUid !== undefined
   if (
     !configured ||
@@ -63,6 +31,7 @@ export async function readFirmOffboardingAccess(subject: FirmOffboardingSubject)
   try {
     response = await fetch(url, {
       method: 'GET',
+      redirect: 'error',
       headers: {
         Accept: 'application/json',
         apikey: configured.key,

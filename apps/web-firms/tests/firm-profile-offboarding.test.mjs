@@ -68,6 +68,8 @@ function configureEnabledServer() {
   process.env.FIRM_PROFILE_ENABLED = 'true'
   process.env.FIRMS_APP_ORIGIN = 'https://firm.example.test'
   configureOffboarding()
+  process.env.FIRM_SUPABASE_URL = 'https://profilefixture.supabase.co'
+  process.env.FIRM_SUPABASE_SERVICE_ROLE_KEY = fixtureServiceRoleKey
   process.env.OUTSETA_API_KEY = 'fixture-provider-key'
   process.env.OUTSETA_API_SECRET = 'fixture-provider-secret'
 }
@@ -238,7 +240,7 @@ test('enabled server maps missing offboarding configuration to 503 before provid
   let calls = 0
   globalThis.fetch = async () => { calls += 1; return jsonResponse([]) }
   await rejectsWithStatus(server.verifyFirmToken('fixture-token'), 503)
-  assert.deepEqual(fixture.events, ['jwt'])
+  assert.deepEqual(fixture.events, [])
   assert.equal(calls, 0)
 })
 
@@ -273,7 +275,7 @@ test('only an allowed hold read proceeds to fresh provider and existing firm aut
     IsDemo: false,
     AccountStage: 3,
     PrimaryContact: { Uid: 'person01' },
-    CurrentSubscription: { Uid: 'subscr01', Plan: { Uid: 'wmjGbGQV' }, Account: { Uid: 'account1' } },
+    CurrentSubscription: { Uid: 'subscr01', StartDate: '2025-01-01T00:00:00', EndDate: null, Plan: { Uid: 'wmjGbGQV' }, Account: { Uid: 'account1' } },
     PersonAccount: [{ Person: { Uid: 'person01' } }],
   }
   globalThis.fetch = async input => {

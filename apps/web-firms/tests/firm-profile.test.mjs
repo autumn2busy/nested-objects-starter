@@ -15,11 +15,11 @@ const { authorizeFirm } = await import(load('access'))
 const { parseProfile,parseRevision } = await import(load('validation'))
 const { assertFirmSessionTokenSize,MAX_FIRM_SESSION_TOKEN_BYTES } = await import(load('contracts'))
 const claims = { sub:'person01','outseta:accountUid':'account1','outseta:subscriptionUid':'subscr01','outseta:planUid':'wmjGbGQV','outseta:isPrimary':'1' }
-const account = { Uid:'account1',IsDemo:false,AccountStage:3,PrimaryContact:{Uid:'person01'},CurrentSubscription:{Uid:'subscr01',Plan:{Uid:'wmjGbGQV'},Account:{Uid:'account1'}},PersonAccount:[{Person:{Uid:'person01'}}] }
+const account = { Uid:'account1',IsDemo:false,AccountStage:3,PrimaryContact:{Uid:'person01'},CurrentSubscription:{Uid:'subscr01',StartDate:'2025-01-01T00:00:00',EndDate:null,Plan:{Uid:'wmjGbGQV'},Account:{Uid:'account1'}},PersonAccount:[{Person:{Uid:'person01'}}] }
 const profile = {legalName:'Fixture Firm',displayName:'Fixture',website:'https://example.test',address:'',primaryContactName:'Fixture Contact',primaryContactEmail:'fixture@example.test',serviceZips:['30301','30301'],inspectionTypes:['Occupancy'],requirements:'Exterior only'}
 test('both firm plans accept a fresh matching active account; addon and inspector plans fail',()=>{
   for(const plan of ['wmjGbGQV','A93NbYQ0']) assert.equal(authorizeFirm({...claims,'outseta:planUid':plan},{...account,CurrentSubscription:{...account.CurrentSubscription,Plan:{Uid:plan}}}).accountUid,'account1')
-  for(const plan of ['vW5aDXW4','proplan1','unknown1']) assert.throws(()=>authorizeFirm({...claims,'outseta:planUid':plan},account),/firm plan/)
+  for(const plan of ['vW5aDXW4','B9lYgEW8','rQVag1m6','rQVqlLm6','unknown1']) assert.throws(()=>authorizeFirm({...claims,'outseta:planUid':plan},account),/firm plan/)
 })
 test('missing, cancelled, trial, inactive, stale subscription and cross-account identity fail closed',()=>{
   for(const stage of [undefined,0,1,2,4,8]) assert.throws(()=>authorizeFirm(claims,{...account,AccountStage:stage}))
@@ -53,4 +53,19 @@ test('firm session size limits use UTF-8 bytes and reject above the conservative
   assert.throws(()=>assertFirmSessionTokenSize('a'.repeat(3501)),/supported browser session size/)
   assert.doesNotThrow(()=>assertFirmSessionTokenSize('é'.repeat(1750)))
   assert.throws(()=>assertFirmSessionTokenSize('é'.repeat(1751)),/supported browser session size/)
+})
+
+test('only a current subscription with an explicit start and nullable end qualifies', () => {
+  const now = Date.parse('2026-12-01T12:00:00Z')
+  const verify = dates => authorizeFirm(claims, {
+    ...account, CurrentSubscription: { ...account.CurrentSubscription, ...dates },
+  }, now)
+  assert.ok(verify({ StartDate: '2026-12-01T12:00:00', EndDate: null }).isPrimary)
+  assert.ok(verify({ StartDate: '2026-12-01T07:00:00-05:00', EndDate: '2026-12-01T12:00:00.001Z' }).isPrimary)
+  for (const StartDate of ['2026-12-01T12:00:01Z', '2026-02-30', 'bad', '', undefined, null, 0]) {
+    assert.throws(() => verify({ StartDate }), { status: 403 })
+  }
+  for (const EndDate of ['2026-12-01T12:00:00Z', '', undefined, false, '0', 'not-a-date']) {
+    assert.throws(() => verify({ EndDate }), { status: 403 })
+  }
 })
