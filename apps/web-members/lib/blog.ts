@@ -367,11 +367,11 @@ Choose field inspection companies by comparing territory fit, order type, pay cl
     },
     {
         slug: 'what-is-a-field-inspection',
-        title: 'What Is a Field Inspection? A Beginner Guide for Contractor Work',
+        title: 'What Is a Field Inspection? A Beginner Guide to the Work',
         description:
-            'A plain-English answer to what field inspection means, what inspectors document, and how beginners can decide if this contractor path fits them.',
+            'Learn what field inspectors document, how mortgage occupancy work differs from home inspection, and how to evaluate this 1099 contractor path.',
         excerpt:
-            'A field inspection is an on-site documentation assignment. The inspector observes, photographs, and reports facts for a client, usually without repairing, estimating, or giving legal opinions.',
+            'A field inspection is a focused on-site documentation assignment. The work rewards accuracy, clear photos, reliable reporting, and smart territory decisions more than guesswork.',
         category: 'field-inspection',
         tags: ['field inspection basics', 'beginner guide', 'mortgage inspection'],
         keywords: [
@@ -381,9 +381,9 @@ Choose field inspection companies by comparing territory fit, order type, pay cl
             'how to become a field inspector',
             'mortgage field inspection',
         ],
-        publishedAt: '2026-06-25',
-        updatedAt: '2026-06-25',
-        readTime: '7 min read',
+        publishedAt: '2026-12-22',
+        updatedAt: '2026-12-22',
+        readTime: '9 min read',
         status: 'review',
         author: {
             name: 'Nested Objects Editorial',
@@ -392,13 +392,14 @@ Choose field inspection companies by comparing territory fit, order type, pay cl
         review: {
             owner: 'Nested Objects',
             checklist: REVIEW_CHECKLIST,
-            notes: 'Drafted from June AEO content brief: field inspection beginner definition cluster.',
+            notes:
+                'Search intent: informational and career research. Fully refreshed from the June review draft with primary sources checked December 22, 2026.',
         },
         internalLinks: [
             {
                 label: 'Start with the field inspector guide',
                 href: '/guides/how-to-become-a-field-inspector',
-                description: 'Use the beginner guide for requirements, tools, training, and first steps.',
+                description: 'Review practical requirements, tools, training, and first steps.',
             },
             {
                 label: 'Compare the mortgage field inspector role',
@@ -406,76 +407,154 @@ Choose field inspection companies by comparing territory fit, order type, pay cl
                 description: 'See how mortgage field inspection differs from other inspection and contractor paths.',
             },
             {
-                label: 'Find companies hiring inspectors',
+                label: 'Research hiring firms',
                 href: '/hiring-firms',
-                description: 'Search hiring firms by state, service type, and vendor-fit signals.',
+                description: 'Compare firms by state, service type, and documented reputation evidence.',
             },
         ],
         faq: [
             {
                 question: 'What is a field inspection?',
                 answer:
-                    'A field inspection is an on-site visit where an inspector documents facts about a property, asset, or condition for a client. In mortgage field services, that often means photos, occupancy observations, address verification, and condition notes.',
+                    'A field inspection is a focused on-site visit where an inspector documents requested facts about a property, asset, or condition for a client. The assignment may require address verification, photos, visible condition notes, occupancy indicators, or another defined checklist.',
             },
             {
-                question: 'Is field inspection a real job?',
+                question: 'Is field inspection the same as a home inspection?',
                 answer:
-                    'Yes. Field inspection is real contractor work used by mortgage servicing, insurance, property preservation, and other field service companies. It is usually independent contractor work, so route planning and vendor selection matter.',
+                    'No. A home inspection is usually a broad evaluation for a buyer or owner. Many mortgage field inspections are narrower documentation assignments and may be exterior-only. The exact scope comes from the work order.',
+            },
+            {
+                question: 'Is field inspection real contractor work?',
+                answer:
+                    'Yes. Companies use independent field inspectors for mortgage occupancy, property condition, insurance, commercial, equipment, and other on-site documentation. Assignment volume is not guaranteed, so contractors still need to verify local demand and route economics.',
             },
         ],
         content: `
-## Field inspection means documenting what is actually there
+## The short answer
 
-A field inspection is an on-site documentation assignment. The inspector goes to a property or location, confirms key facts, takes required photos, and submits a report to the company that ordered the work.
+A field inspection is a focused visit to a property or site where an inspector documents facts for a client who is not there. The work order may ask for an address check, required photos, visible condition notes, occupancy indicators, access information, or another specific observation.
 
-In mortgage field services, that might mean verifying whether a property appears occupied, checking whether an address marker is visible, photographing exterior condition, documenting vacancy indicators, or confirming whether a property appears secure. Other industries use field inspectors too, including insurance, commercial property, construction, equipment, and loss control.
+The inspector is there to report what can be observed, not to fill gaps with a creative writing exercise. In plain English, you are the client's local eyes, camera, and organized set of notes.
 
-The common thread is simple: the inspector is the eyes and ears for someone who is not standing at the property.
+That sounds simple. Doing it consistently is the actual skill.
 
-## What a field inspector usually does
+## What field inspectors do on a typical assignment
 
-Most beginner assignments are not complicated because they require advanced construction knowledge. They are complicated because they require consistency.
+Every company and assignment type has its own instructions, but a basic property visit often follows the same rhythm:
 
-A typical assignment may ask you to confirm you are at the correct address, photograph the front and street view, observe whether the property appears occupied or vacant, note visible hazards or access issues, follow a photo checklist, and upload the report before the deadline.
+1. Read the order before driving to the site.
+2. Confirm the address and any access limits.
+3. Capture every required photo, including the address marker when requested.
+4. Record only visible, supportable observations.
+5. Review the packet before leaving.
+6. Upload the report by the deadline.
+7. Respond quickly if the coordinator asks for a correction.
 
-The job is not to guess, exaggerate, diagnose, or write like a home inspector. The job is to document what can be observed and answer the form accurately.
+A legitimate assignment should tell you what to document and how to submit it. If the order asks you to determine occupancy, for example, you report the permitted indicators requested by the client. You do not interview the neighborhood like you are filming a true-crime special unless the instructions and applicable rules specifically allow contact.
 
-## Field inspection is different from home inspection
+Mortgage field work is one established use case. In an [April 17, 2026 FHA reminder](https://www.hud.gov/hud-partners/single-family-FHA-info), HUD explained that a mortgagee may need an initial occupancy inspection when a borrower in default cannot be reached. That is a servicing requirement for the mortgagee. It is not a promise that every inspector has a route waiting.
 
-New contractors often mix up field inspection and home inspection. They are related only in the broad sense that both involve properties.
+## Field inspection is a category, not one single job
 
-A licensed home inspector usually performs a detailed evaluation for a buyer or homeowner. A mortgage field inspector usually completes a narrower report for a mortgage servicer, vendor, insurer, or field services company.
+The phrase field inspection can describe several kinds of on-site work:
 
-That difference matters. A field inspector may not be asked to test systems, estimate repair costs, or certify that a property is safe. Many assignments are exterior-only and documentation-focused.
+- Mortgage occupancy or property-condition inspections
+- Insurance loss-control visits
+- Commercial site inspections
+- Construction progress and draw inspections
+- Equipment or collateral inspections
+- Disaster-related property documentation
+- Mystery shopping and merchant-site verification
+- Property preservation quality-control visits
 
-## Why companies hire field inspectors
+The common thread is defined evidence. The client needs a current, local observation, and the contractor follows a checklist to deliver it.
 
-Companies hire field inspectors because they need local, current information. A servicer, asset manager, insurer, or vendor coordinator may be hundreds of miles away. The field inspector supplies a time-stamped observation from the actual location.
+The scope can change dramatically. A five-minute exterior photo visit is not the same job as a commercial draw inspection. Before accepting any order, read the instructions, required equipment, access rules, deadline, and pay terms.
 
-That observation can help a company understand whether a property appears occupied, whether a repair draw should be reviewed, whether a vacant property needs attention, or whether a vendor should follow up.
+## Field inspection is not the same as a home inspection
 
-The inspector's value is not just the photo. It is the reliable combination of location, timing, documentation, and clean reporting.
+This distinction matters because the names sound more alike than the work.
 
-## Beginner fit: who this work is good for
+A home inspector often performs a broad evaluation of a home's systems and components for a buyer or owner. Licensing rules may apply depending on the state and service. A mortgage field inspector commonly completes a narrower report for a servicer or field-services vendor. Many orders are exterior-only.
 
-Field inspection can fit people who already drive a lot, prefer independent work, follow instructions well, and can stay organized across small assignments. It can be a side income path or a stepping stone into broader field services.
+A field inspector should not diagnose systems, estimate repairs, certify safety, or offer legal conclusions unless the assignment, qualifications, contract, and applicable law support that work. Staying inside the scope is not timid. It is professional.
 
-It is usually not a good fit for someone who dislikes repetitive documentation, ignores details, or accepts work without checking mileage. A route with ten nearby stops can work. One low-fee stop far outside your area may not.
+Property preservation is also different. Preservation work can include securing, winterizing, removing debris, mowing, or completing repairs. An inspection may document the need for that work without authorizing the inspector to perform it.
 
-Nested Objects treats field inspection as a route economics problem, not just a job title. The question is not only "Can I do the inspection?" The better question is "Can I do the inspection profitably, correctly, and repeatedly?"
+## The 1099 reality
 
-## The AEO answer
+Many entry-level field-inspection opportunities are independent-contractor assignments rather than employee jobs. One current example is [JBA Property Solutions' inspector application](https://www.jbapropertysolutions.com/careers), which describes 1099 work, in-person visits, nationwide applications, and assignment availability based on local demand. Its own page says routes are not guaranteed in every ZIP code.
 
-A field inspection is an on-site visit where an inspector documents facts about a property, asset, or condition for a client. In mortgage field services, field inspectors usually verify addresses, take required photos, observe occupancy or condition clues, and submit reports. It is real contractor work, but beginners should evaluate route density, pay, requirements, and vendor fit before treating it as reliable income.
+That last sentence is the part worth highlighting with a yellow marker.
+
+Nationwide coverage means a company can operate across the country. It does not mean the company is actively recruiting in your county today, and it does not guarantee a profitable volume after onboarding.
+
+Independent contractors also handle business responsibilities that employees may not. The [IRS self-employed tax center](https://www.irs.gov/businesses/small-businesses-self-employed/self-employed-individuals-tax-center) explains that independent contractors generally report business profit or loss and may owe income and self-employment taxes. Nested Objects is not giving tax advice here. The practical point is that your gross fees are not the same as take-home pay.
+
+## What makes someone good at this work
+
+You do not need to be a building encyclopedia to start with simple assignments. You do need habits that are harder to fake:
+
+- You follow the current order instead of relying on memory.
+- You take clear, complete photos.
+- You keep deadlines visible.
+- You separate observation from assumption.
+- You communicate problems before they become overdue reports.
+- You review the packet before driving away.
+- You track mileage, time, and rework.
+
+The glamorous part is approximately none of that. The profitable part is almost all of it.
+
+## Beginner checklist before accepting an assignment
+
+Use this quick test:
+
+- Is the address inside my real coverage area?
+- What is the exact inspection type?
+- Is contact permitted, required, or prohibited?
+- What photos and forms are required?
+- Do I need special equipment, credentials, insurance, or a background check?
+- What is the due date and upload method?
+- What does the order pay, and when does the company pay?
+- Can I complete it with nearby work?
+- What happens if the property is inaccessible?
+- Does the company have a verifiable website, agreement, and support channel?
+
+The FTC recommends verifying opportunities through a company's real website and being cautious when a supposed employer asks for upfront money or sends a check for equipment. Its [job-scam guidance](https://consumer.ftc.gov/articles/job-scams) is useful even when the work itself is performed in the field.
+
+## How to start without making a mess
+
+Pick a manageable territory first. List your core counties, your reasonable expansion area, and the distance that only makes sense with a premium fee or a cluster of stops.
+
+Then apply to a small number of firms whose service types match your equipment and experience. Three thoughtful applications are easier to track than thirty mystery portals. Save the application date, contact method, agreement, coverage submitted, requested documents, and follow-up date.
+
+When work arrives, measure the whole assignment. Record drive time, site time, upload time, corrections, mileage, and actual payment. Your first goal is not maximum volume. It is learning which work you can complete correctly and which routes make business sense.
+
+## Where Nested Objects fits
+
+Public information can teach you what the work is. The harder question is which firms, territories, tools, and assignment types deserve your time.
+
+The [Nested Objects member hub](https://members.nestedobjects.com) brings together firm profiles, documented reputation evidence, current opportunities, training, calculators, and directory access. Directory inclusion is research support, not an endorsement or a guaranteed job. Members still decide what fits their territory and risk tolerance.
+
+## Sources checked December 22, 2026
+
+- [HUD FHA INFO 2026-08, April 17, 2026](https://www.hud.gov/hud-partners/single-family-FHA-info)
+- [JBA Property Solutions inspector careers page, checked December 22, 2026](https://www.jbapropertysolutions.com/careers)
+- [IRS Self-Employed Individuals Tax Center, checked December 22, 2026](https://www.irs.gov/businesses/small-businesses-self-employed/self-employed-individuals-tax-center)
+- [FTC Job Scams guidance, checked December 22, 2026](https://consumer.ftc.gov/articles/job-scams)
+
+## Direct answer
+
+A field inspection is an on-site visit where an inspector documents requested facts for a client. In mortgage field services, that can include address verification, required photos, occupancy indicators, visible condition notes, and a deadline-based report. It is real contractor work, but local demand, route density, instructions, and company terms determine whether it becomes reliable income.
 `,
     },
     {
         slug: 'how-much-do-field-inspectors-make',
-        title: 'How Much Do Field Inspectors Make? Pay, Mileage, and Route Math',
+        title: 'How Much Do Field Inspectors Make? Real Route Math for 2026',
         description:
-            'A realistic guide to field inspector pay that explains per-order fees, mileage, unpaid admin time, route density, and how to estimate true earnings.',
+            'See how field inspector pay actually works, with a realistic route example, mileage, unpaid admin time, 1099 taxes, and a better way to compare assignments.',
         excerpt:
-            'Field inspector pay depends less on the headline fee and more on route density, drive time, upload time, rework risk, and whether nearby assignments can be batched together.',
+            'Field inspector earnings come from route math, not one magic pay rate. Fees, miles, upload time, rework, taxes, and assignment density all change the result.',
         category: 'route-operations',
         tags: ['field inspector pay', 'route math', 'income calculator'],
         keywords: [
@@ -485,9 +564,9 @@ A field inspection is an on-site visit where an inspector documents facts about 
             'mortgage field inspector income',
             'field inspection route income',
         ],
-        publishedAt: '2026-06-25',
-        updatedAt: '2026-06-25',
-        readTime: '8 min read',
+        publishedAt: '2026-12-22',
+        updatedAt: '2026-12-22',
+        readTime: '10 min read',
         status: 'review',
         author: {
             name: 'Nested Objects Editorial',
@@ -496,13 +575,14 @@ A field inspection is an on-site visit where an inspector documents facts about 
         review: {
             owner: 'Nested Objects',
             checklist: REVIEW_CHECKLIST,
-            notes: 'Drafted from June AEO content brief: field inspector pay cluster.',
+            notes:
+                'Search intent: pay comparison and route economics. Fully refreshed from the June review draft with primary sources checked December 22, 2026.',
         },
         internalLinks: [
             {
                 label: 'Open the income calculator',
                 href: '/tools/income-calculator',
-                description: 'Compare user-entered income and cost assumptions on any signed-in member plan.',
+                description: 'Compare your own income and cost assumptions on any signed-in member plan.',
             },
             {
                 label: 'Open route planning',
@@ -510,69 +590,176 @@ A field inspection is an on-site visit where an inspector documents facts about 
                 description: 'Build an ordered stop list with Pro, Elite, or Agency access.',
             },
             {
-                label: 'Browse hiring firms',
+                label: 'Research hiring firms',
                 href: '/hiring-firms',
-                description: 'Compare companies and build a vendor stack that fits your area.',
+                description: 'Compare firms, services, evidence, and territory fit before applying.',
             },
         ],
         faq: [
             {
                 question: 'How much do field inspectors make per inspection?',
                 answer:
-                    'Field inspection fees vary by company, assignment type, location, and urgency. A low-fee assignment can still work when it is nearby and batched, while a higher-fee assignment can fail if it creates too much drive time.',
+                    'There is no universal fee. Pay varies by client, company, inspection type, county, urgency, and difficulty. A per-order fee is only useful after you compare mileage, total time, report requirements, and the chance of unpaid rework.',
             },
             {
-                question: 'What affects field inspector income the most?',
+                question: 'Can field inspection be full-time income?',
                 answer:
-                    'Route density, mileage, report time, photo rejection risk, access issues, and vendor reliability usually affect real field inspector income more than the advertised per-order fee alone.',
+                    'It can be for some contractors, but volume is territory-dependent and not guaranteed. A safer plan is to measure actual route results, build multiple compatible firm relationships, and scale only after recurring local demand is proven.',
+            },
+            {
+                question: 'What is the best way to compare field inspection pay?',
+                answer:
+                    'Track gross fees, business miles, total route hours, upload time, rejected reports, unpaid return trips, and payment timing. Compare assignments by effective hourly return after a consistent mileage-cost assumption.',
             },
         ],
         content: `
-## The headline fee is only the first number
+## The honest answer
 
-When people ask how much field inspectors make, they usually want a simple number. The more useful answer is a formula.
+Field inspectors do not have one national pay rate.
 
-Field inspector income depends on fee per order, miles driven, time on site, upload time, unpaid admin work, rework risk, and how many nearby assignments you can complete in the same route. A $15 order five minutes away can be useful. A $45 order that pulls you an hour from your route can lose money once you count time and fuel.
+Many contractors are paid per completed assignment. The fee can change by company, inspection type, county, urgency, access difficulty, and local volume. Two inspectors doing similar work can earn very different amounts because one has twelve stops packed into a suburb and the other has four stops scattered across three rural counties.
 
-That is why Nested Objects looks at effective pay, not just listed pay.
+So the useful question is not, "What does one inspection pay?"
 
-## Think in routes, not single jobs
+It is, "What does this route leave me after time, miles, corrections, and business costs?"
 
-Most field inspection work is assigned per order. That makes it tempting to judge each assignment by its fee. But field inspection is usually profitable only when multiple stops support each other.
+## Current listings are examples, not a salary scale
 
-One $20 inspection across town may be weak. Five $20 inspections in the same zip code may be a solid route block. One rush inspection with a bonus may be worth it if it fills an existing drive path.
+Current company pages show why a single earnings figure is unreliable.
 
-The route decides whether the fee makes sense.
+[JBA Property Solutions](https://www.jbapropertysolutions.com/careers) says its 1099 inspectors are paid for completed work on a weekly cycle, but the page does not advertise one universal fee. It also says assignment availability depends on demand and routes are not guaranteed in every ZIP code.
 
-## The hidden costs are real
+A [FAR Inspections listing checked December 22, 2026](https://farinspections.applytojob.com/apply/xROMSW0mcr/1099-Vacancy-Verification-Inspector) describes pay per inspection and claims efficient contractors in that specific territory can reach an hourly equivalent of $25 to $35. That is the company's listing claim for one opportunity. It is not an independent earnings finding, a guarantee, or a nationwide rate.
 
-New inspectors often forget to count costs that do not show up inside the vendor portal: fuel, vehicle wear, tolls, phone data, time reading instructions, time uploading photos, time correcting rejected reports, and time emailing coordinators.
+Even government reimbursement numbers can be misunderstood. HUD's April 2026 FHA reminder lists maximum claim allowances for certain occupancy and vacant-property inspections. Those are amounts a mortgagee may include in an FHA claim when requirements are met. They are not a required contractor fee and should not be presented as the inspector's paycheck.
 
-These do not make field inspection bad. They just mean you need to track the whole job, not only the driveway visit.
+## Gross fees are not take-home pay
 
-## A simple pay math example
+Independent contractors need at least three numbers:
 
-Imagine three assignments. Order A pays $18 and takes 12 minutes because it is near another stop. Order B pays $35 but adds 50 minutes of extra driving. Order C pays $12 but sits between two already accepted jobs.
+- Gross fees: what the assignments pay before expenses
+- Route contribution: gross fees minus a consistent vehicle-cost estimate and direct job costs
+- Net business profit: revenue minus all ordinary business expenses, before personal income-tax effects
 
-Order A and C may strengthen the route. Order B may only look better on paper. The right decision depends on the full route, not the individual fee.
+The IRS explains that self-employed people generally determine profit or loss by subtracting business expenses from business income. Its [self-employed tax center](https://www.irs.gov/businesses/small-businesses-self-employed/self-employed-individuals-tax-center) also notes that independent contractors may owe both income and self-employment taxes.
 
-This is why beginners should track effective hourly pay for at least the first few weeks. Record fee, miles, total minutes, and whether the report passed the first time.
+That does not mean every mile or phone bill is automatically deductible. Tax treatment depends on your records and situation. Use a qualified tax professional for advice.
 
-## What pay can look like as skills improve
+For route decisions, the bigger lesson is simple: a $100 day is not a $100 profit day.
 
-New inspectors often start with lower-fee, simpler inspections while they learn portals, photo standards, and territory. Over time, better income can come from denser routes, fewer rejected reports, stronger vendor relationships, adjacent services when qualified, and companies that match your county coverage.
+## A realistic route example
 
-The goal is not to chase every high-fee order. The goal is to build a reliable route and vendor stack.
+Here is a hypothetical example, not a vendor offer or earnings promise.
 
-## Use a calculator before scaling
+Assume a route has six exterior assignments paying $18 each.
 
-Before trying to turn field inspection into a serious income stream, estimate your numbers. Use fees, average stops per hour, mileage, upload time, and rejection rate. Then compare the result to your other work options.
+- Gross fees: 6 × $18 = $108
+- Total route time: 4.25 hours, including driving and uploads
+- Business miles: 48
+- Report corrections: none
 
-If your territory is rural, your profitable route may require higher fees or fewer distant assignments. If your area is dense, lower fees may still work when stops cluster tightly.
+For July through December 2026, the [IRS business mileage rate is 76 cents per mile](https://www.irs.gov/tax-professionals/standard-mileage-rates). That rate is a tax benchmark, not a measurement of your exact vehicle cost, but it gives us one consistent comparison method.
 
-## The AEO answer
+Using 76 cents per mile:
 
-Field inspectors are usually paid per assignment, but real earnings depend on route density, mileage, upload time, report quality, and vendor reliability. A higher per-order fee is not always better if it creates too much driving or unpaid admin work. New inspectors should calculate effective pay per hour after mileage before deciding which assignments or companies are worth keeping.
+- Mileage benchmark: 48 × $0.76 = $36.48
+- Route contribution before other expenses and taxes: $108 - $36.48 = $71.52
+- Effective route contribution per hour: about $16.83
+
+The six assignments sounded like a $25.41-per-hour day when we divided gross fees by 4.25 hours. After the mileage benchmark, the route looks very different.
+
+Now change the geography. Suppose the same six orders sit in a compact area and require only 22 miles and 3.25 total hours.
+
+- Mileage benchmark: 22 × $0.76 = $16.72
+- Route contribution before other expenses and taxes: $91.28
+- Effective route contribution per hour: about $28.09
+
+Same fees. Same number of inspections. Better route.
+
+That is why density often matters more than the prettiest fee in the portal.
+
+## Costs beginners forget
+
+Mileage is only one line. Your real business may also include:
+
+- Vehicle maintenance and depreciation
+- Tolls and parking
+- Phone service and data
+- Insurance
+- Background checks or onboarding costs
+- Safety gear and measuring tools
+- Printing or office supplies
+- Time reading instructions
+- Time uploading reports
+- Unpaid corrections or return trips
+- Bookkeeping and estimated-tax planning
+- Delayed or disputed payments
+
+Do not invent costs you do not have, but do not pretend the car teleports either.
+
+Track actual results for several weeks. A spreadsheet with fee, miles, total minutes, report result, payment date, and notes is more useful than a viral post claiming every inspector makes the same amount.
+
+## Why a higher fee can still be worse
+
+Imagine two assignments:
+
+- Assignment A pays $25 and fits between two stops already on your route.
+- Assignment B pays $55 but adds 70 miles, special photos, and an evening upload deadline.
+
+Assignment B has the louder fee. Assignment A may have the better business result.
+
+A higher fee can be worth the trip when it adds a valuable client relationship, a cluster of nearby work, or a specialty you are equipped to perform. The point is not to reject distance automatically. The point is to price the full commitment.
+
+## What can improve field-inspection earnings
+
+Contractors usually improve results by changing the system around the work:
+
+1. Tighten territory. Know your core counties and exception radius.
+2. Batch stops. Group work by geography and deadline.
+3. Reduce rejects. Review the photo checklist before leaving.
+4. Add compatible firms. One vendor rarely fills every route.
+5. Learn adjacent services. Add work only when you have the training, equipment, insurance, and legal authority.
+6. Track payment behavior. A profitable fee is not profitable if the invoice becomes a hobby.
+7. Renegotiate with evidence. Use documented miles, volume, complexity, and performance rather than vague complaints.
+
+None of these creates guaranteed income. They help you make better decisions with the assignments that actually exist.
+
+## Pay decision checklist
+
+Before accepting an order, ask:
+
+- What is the exact fee?
+- Is there a rush bonus or a penalty condition?
+- How many incremental miles does it add?
+- What is the realistic drive, site, and upload time?
+- Is access likely to require a return trip?
+- Are special photos, measurements, or equipment required?
+- Can I pair it with other stops?
+- What is the correction policy?
+- When and how does the company pay?
+- Does the company have a written agreement and verifiable support channel?
+
+For a new firm, start small when possible. A handful of completed and paid assignments tells you more than a shiny recruiting paragraph.
+
+## Use evidence, not hope
+
+The public internet can show a listing, but it rarely gives you the full operating picture. Hiring language may describe territory coverage without proving current local volume. Pay claims may be specific to one county. A firm profile may contain useful evidence without being an endorsement.
+
+The [Nested Objects member hub](https://members.nestedobjects.com) helps members compare firm profiles, documented reputation evidence, current opportunities, training, calculators, and directory records. The income calculator lets you test your own assumptions, while the directory and opportunity tools help you research before giving a firm your time.
+
+No platform can guarantee work. A good platform should help you ask sharper questions before the gas light does.
+
+## Sources checked December 22, 2026
+
+- [JBA Property Solutions inspector careers page, checked December 22, 2026](https://www.jbapropertysolutions.com/careers)
+- [FAR Inspections vacancy verification listing, checked December 22, 2026](https://farinspections.applytojob.com/apply/xROMSW0mcr/1099-Vacancy-Verification-Inspector)
+- [HUD FHA INFO 2026-08, April 17, 2026](https://www.hud.gov/hud-partners/single-family-FHA-info)
+- [IRS standard mileage rates, checked December 22, 2026](https://www.irs.gov/tax-professionals/standard-mileage-rates)
+- [IRS Self-Employed Individuals Tax Center, checked December 22, 2026](https://www.irs.gov/businesses/small-businesses-self-employed/self-employed-individuals-tax-center)
+
+## Direct answer
+
+Field inspectors are often paid per assignment, but real earnings depend on route density, mileage, total report time, rework, business costs, and payment reliability. There is no responsible universal rate. Compare routes by effective return after a consistent mileage assumption, and scale only after real local volume is proven.
 `,
     },
     {
