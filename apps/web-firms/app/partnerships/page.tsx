@@ -12,9 +12,9 @@ export const metadata: Metadata = {
   description: 'Introduce your firm, request a listing or discuss recruiting and field programs with Nested Objects.',
 }
 
-export default function PartnershipsPage({ searchParams }: { searchParams?: { interest?: string | string[] } }) {
+export default async function PartnershipsPage({ searchParams }: { searchParams: Promise<{ interest?: string | string[] }> }) {
   const intake = intakeConfig()
-  const interest = getInterest(searchParams?.interest)
+  const interest = getInterest((await searchParams).interest)
   const partner = interest === 'partnership'
   return (
     <main id="main-content" className="page-shell py-10 sm:py-16">
